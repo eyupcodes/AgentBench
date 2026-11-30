@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
+
 ### Changed
 
 - CI also runs on Python 3.13, and the package declares it in its classifiers (#69).
