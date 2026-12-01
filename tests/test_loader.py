@@ -182,3 +182,32 @@ def test_suite_without_defaults_keeps_task_defaults(tmp_path):
     task = load_suite(path).tasks[0]
 
     assert (task.timeout_seconds, task.max_retries) == (30.0, 1)
+
+
+def test_suite_rejects_duplicate_task_ids():
+    task = {"id": "a", "name": "A", "prompt": "echo: 1"}
+    tasks = [task, {**task, "name": "B"}, {"id": "b", "name": "C", "prompt": "x"}]
+    tasks += [{"id": "b", "name": "D", "prompt": "y"}]
+
+    with pytest.raises(ValidationError, match="duplicate task ids: 'a', 'b'"):
+        TaskSuite.model_validate({"name": "dup", "tasks": tasks})
+
+
+def test_suite_rejects_empty_task_list():
+    with pytest.raises(ValidationError, match="suite has no tasks"):
+        TaskSuite.model_validate({"name": "empty", "tasks": []})
+    with pytest.raises(ValidationError, match="suite has no tasks"):
+        TaskSuite.model_validate({"name": "missing"})
+
+
+def test_load_suite_rejects_duplicate_ids_from_yaml(tmp_path):
+    path = tmp_path / "dup.yaml"
+    path.write_text(
+        "name: dup\ntasks:\n"
+        "  - {id: a, name: A, prompt: 'echo: 1'}\n"
+        "  - {id: a, name: B, prompt: 'echo: 2'}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="duplicate task ids: 'a'"):
+        load_suite(path)
