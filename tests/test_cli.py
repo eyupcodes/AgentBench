@@ -476,3 +476,28 @@ def test_cli_run_refuses_both_reports_at_one_path(tmp_path):
     assert result.exit_code == 1
     assert "--export-md must not be the same file as --output" in result.output
     assert not report.exists()
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("name: empty\ntasks: []\n", "suite has no tasks"),
+        (
+            "name: dup\ntasks:\n"
+            "  - {id: a, name: A, prompt: 'echo: 1'}\n"
+            "  - {id: a, name: B, prompt: 'echo: 2'}\n",
+            "duplicate task ids",
+        ),
+    ],
+)
+def test_cli_validate_and_run_reject_unusable_suites(tmp_path, content, message):
+    suite = tmp_path / "suite.yaml"
+    suite.write_text(content, encoding="utf-8")
+
+    validated = runner.invoke(app, ["validate", str(suite)])
+    ran = runner.invoke(app, ["run", "-s", str(suite), "-a", "scripted"])
+
+    assert validated.exit_code == 1
+    assert message in validated.output
+    assert ran.exit_code == 1
+    assert "0/0" not in ran.output
