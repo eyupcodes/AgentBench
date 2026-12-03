@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The package ships a PEP 561 `py.typed` marker (included in the wheel), so type checkers use its annotations in downstream projects (#73).
+
 ### Fixed
 
 - `TaskSuite` rejects a suite with no tasks and task ids that appear more than once, so `agentbench validate` exits 1 and `agentbench run` no longer reports a vacuous `0/0` pass with exit 0 for an empty suite (#71).
