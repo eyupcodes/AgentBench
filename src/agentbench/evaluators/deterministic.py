@@ -9,10 +9,19 @@ from agentbench.evaluators.base import BaseEvaluator, EvaluationContext
 from agentbench.models.result import EvaluationResult
 
 
+def _casefold(text: str) -> str:
+    """Case-fold ``text``, treating the Turkish dotted capital İ as ``i``.
+
+    ``casefold()`` turns ``İ`` into ``i`` plus U+0307 (combining dot above), which
+    would make ``İstanbul`` differ from ``istanbul``.
+    """
+    return text.casefold().replace("i\u0307", "i")
+
+
 def _contains_text(text: str, case_sensitive: bool) -> str:
     """NFKC-normalise ``text`` and, unless case-sensitive, case-fold it."""
     text = unicodedata.normalize("NFKC", text)
-    return text if case_sensitive else text.casefold()
+    return text if case_sensitive else _casefold(text)
 
 
 class ExactMatchEvaluator(BaseEvaluator):
@@ -51,8 +60,8 @@ class ExactMatchEvaluator(BaseEvaluator):
                 exp_val = exp_val.strip()
                 act_val = act_val.strip()
             if not case_sensitive:
-                exp_val = exp_val.casefold()
-                act_val = act_val.casefold()
+                exp_val = _casefold(exp_val)
+                act_val = _casefold(act_val)
 
         passed = exp_val == act_val
         return EvaluationResult(
