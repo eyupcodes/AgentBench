@@ -510,6 +510,30 @@ def test_exact_match_case_insensitive_uses_casefold():
     assert evaluator.evaluate(_make_context("straße")).passed is True
 
 
+def test_case_insensitive_evaluators_fold_the_turkish_dotted_capital_i():
+    exact = ExactMatchEvaluator(
+        EvaluatorConfig(
+            type="exact_match", expected="istanbul", options={"case_sensitive": False}
+        )
+    )
+    contains = ContainsEvaluator(
+        EvaluatorConfig(
+            type="contains", expected="İSTANBUL", options={"case_sensitive": False}
+        )
+    )
+
+    assert exact.evaluate(_make_context("İstanbul")).passed is True
+    assert contains.evaluate(_make_context("a trip to istanbul")).passed is True
+
+
+def test_case_sensitive_exact_match_still_tells_dotted_capital_i_apart():
+    evaluator = ExactMatchEvaluator(
+        EvaluatorConfig(type="exact_match", expected="istanbul")
+    )
+
+    assert evaluator.evaluate(_make_context("İstanbul")).passed is False
+
+
 def test_contains_matches_decomposed_accents_and_casefolded_text():
     evaluator = ContainsEvaluator(
         EvaluatorConfig(type="contains", expected=["café", "STRASSE"])

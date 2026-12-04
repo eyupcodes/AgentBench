@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `exact_match` and `contains` with `case_sensitive: false` treat the Turkish dotted capital `İ` as `i`, so `İstanbul` matches `istanbul`; case-sensitive matching is unchanged (#75).
 - `TaskSuite` rejects a suite with no tasks and task ids that appear more than once, so `agentbench validate` exits 1 and `agentbench run` no longer reports a vacuous `0/0` pass with exit 0 for an empty suite (#71).
 
 ### Changed
