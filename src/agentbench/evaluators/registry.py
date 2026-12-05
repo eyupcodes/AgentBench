@@ -2,6 +2,7 @@
 
 from typing import cast
 
+from agentbench._dotted import import_subclass
 from agentbench.evaluators.base import BaseEvaluator
 from agentbench.evaluators.custom import CustomEvaluator
 from agentbench.evaluators.deterministic import (
@@ -45,13 +46,7 @@ def get_evaluator(config: EvaluatorConfig) -> BaseEvaluator:
 
     # Support dotted class path
     if "." in config.type:
-        import importlib
-
-        module_path, class_name = config.type.rsplit(".", 1)
-        module = importlib.import_module(module_path)
-        cls = getattr(module, class_name)
-        if not issubclass(cls, BaseEvaluator):
-            raise TypeError(f"Class {cls} must inherit from BaseEvaluator")
+        cls = import_subclass(config.type, BaseEvaluator, "BaseEvaluator")
         return cast("BaseEvaluator", cls(config=config))
 
     available = ", ".join(list_evaluators())
