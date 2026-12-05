@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Invalid dotted paths for `--agent` and custom evaluator types report the full path and the cause (module not importable, no such class, not a subclass of `BaseAgent`/`BaseEvaluator`) instead of a bare `No module named ...` or `issubclass() arg 1 must be a class` (#77).
+
 ### Added
 
 - The package ships a PEP 561 `py.typed` marker (included in the wheel), so type checkers use its annotations in downstream projects (#73).

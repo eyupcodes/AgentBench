@@ -2,6 +2,7 @@
 
 from typing import Any, cast
 
+from agentbench._dotted import import_subclass
 from agentbench.adapters.base import BaseAgent
 from agentbench.adapters.http_llm import GenericLLMAgent
 from agentbench.adapters.mock import MockAgent
@@ -32,13 +33,7 @@ def get_adapter(name_or_alias: str, **kwargs: Any) -> BaseAgent:
 
     # Support dotted python import: "my_module.MyCustomAgent"
     if "." in name_or_alias:
-        import importlib
-
-        module_path, class_name = name_or_alias.rsplit(".", 1)
-        module = importlib.import_module(module_path)
-        cls = getattr(module, class_name)
-        if not issubclass(cls, BaseAgent):
-            raise TypeError(f"Class {cls} must inherit from BaseAgent")
+        cls = import_subclass(name_or_alias, BaseAgent, "BaseAgent")
         return cast("BaseAgent", cls(**kwargs))
 
     available = ", ".join(list_adapters())

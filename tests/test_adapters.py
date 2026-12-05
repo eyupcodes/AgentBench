@@ -151,3 +151,35 @@ def test_adapter_registry():
     assert "scripted" in list_adapters()
     agent = get_adapter("mock")
     assert isinstance(agent, MockAgent)
+
+
+@pytest.mark.parametrize(
+    ("path", "error", "message"),
+    [
+        (
+            "agentbench_no_such_module.Agent",
+            ValueError,
+            "Cannot import 'agentbench_no_such_module.Agent'",
+        ),
+        ("os.NoSuchAgent", ValueError, "module 'os' has no attribute 'NoSuchAgent'"),
+        (
+            "os.path.join",
+            TypeError,
+            "'os.path.join' must be a class inheriting from BaseAgent",
+        ),
+        (
+            "json.JSONDecoder",
+            TypeError,
+            "'json.JSONDecoder' must be a class inheriting from BaseAgent",
+        ),
+    ],
+)
+def test_get_adapter_reports_invalid_dotted_paths(
+    path: str, error: type[Exception], message: str
+) -> None:
+    with pytest.raises(error, match=message):
+        get_adapter(path)
+
+
+def test_get_adapter_accepts_dotted_path_to_subclass() -> None:
+    assert isinstance(get_adapter("agentbench.adapters.mock.MockAgent"), MockAgent)
