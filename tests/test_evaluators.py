@@ -583,3 +583,44 @@ def test_numeric_tolerance_rejects_invalid_tolerance(tolerance):
 def test_numeric_tolerance_rejects_boolean_values():
     assert "Boolean" in _numeric(1, True).reason
     assert _numeric(True, 1).passed is False
+
+
+@pytest.mark.parametrize(
+    ("path", "error", "message"),
+    [
+        (
+            "agentbench_no_such_module.Check",
+            ValueError,
+            "Cannot import 'agentbench_no_such_module.Check'",
+        ),
+        ("os.NoSuchCheck", ValueError, "module 'os' has no attribute 'NoSuchCheck'"),
+        (
+            "os.path.join",
+            TypeError,
+            "'os.path.join' must be a class inheriting from BaseEvaluator",
+        ),
+        (
+            "json.JSONDecoder",
+            TypeError,
+            "'json.JSONDecoder' must be a class inheriting from BaseEvaluator",
+        ),
+    ],
+)
+def test_get_evaluator_reports_invalid_dotted_paths(
+    path: str, error: type[Exception], message: str
+) -> None:
+    from agentbench.evaluators.registry import get_evaluator
+
+    with pytest.raises(error, match=message):
+        get_evaluator(EvaluatorConfig(type=path))
+
+
+def test_get_evaluator_accepts_dotted_path_to_subclass() -> None:
+    from agentbench.evaluators.registry import get_evaluator
+
+    evaluator = get_evaluator(
+        EvaluatorConfig(
+            type="agentbench.evaluators.deterministic.ContainsEvaluator", expected="x"
+        )
+    )
+    assert type(evaluator).__name__ == "ContainsEvaluator"
