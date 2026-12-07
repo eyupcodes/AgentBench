@@ -1,10 +1,14 @@
 """Unit tests for BenchmarkRunner, timeout handling, retries, and suite execution."""
 
+import asyncio
+
 import pytest
 
+from agentbench.adapters.base import AgentExecutionContext, AgentResponse, BaseAgent
 from agentbench.adapters.mock import MockAgent
 from agentbench.evaluators.base import BaseEvaluator
 from agentbench.evaluators.registry import register_evaluator
+from agentbench.models.event import EventType
 from agentbench.models.result import RunStatus
 from agentbench.models.task import EvaluatorConfig, Task, TaskSuite
 from agentbench.runner.context import RunnerOptions
@@ -237,3 +241,80 @@ async def test_runner_overall_score_uses_evaluator_weights(
 def test_evaluator_weight_must_not_be_negative():
     with pytest.raises(ValueError):
         EvaluatorConfig(type="exact_match", expected="x", weight=-1.0)
+
+
+class _FlakyAgent(BaseAgent):
+    """Fails (or hangs) on the first attempts, then answers."""
+
+    def __init__(self, failures: list[str]) -> None:
+        super().__init__(name="Flaky")
+        self.failures = list(failures)
+
+    async def run(self, task: Task, context: AgentExecutionContext) -> AgentResponse:
+        if self.failures:
+            kind = self.failures.pop(0)
+            if kind == "hang":
+                await asyncio.sleep(5)
+            raise RuntimeError(kind)
+        return AgentResponse(output="ok")
+
+
+@pytest.mark.asyncio
+async def test_runner_calls_task_hooks_once_per_task():
+    started: list[str] = []
+    completed = []
+    runner = BenchmarkRunner(
+        on_task_start=lambda task: started.append(task.id),
+        on_task_complete=completed.append,
+    )
+    suite = TaskSuite(
+        name="Hooks",
+        tasks=[Task(id=f"t{i}", name=f"T{i}", prompt="p") for i in range(2)],
+    )
+
+    report = await runner.run_suite(suite, MockAgent())
+
+    assert started == ["t0", "t1"]
+    assert [r.task_id for r in completed] == ["t0", "t1"]
+    assert completed == report.results
+
+
+@pytest.mark.asyncio
+async def test_runner_forwards_retry_and_error_events_to_on_event():
+    seen = []
+    runner = BenchmarkRunner(
+        options=RunnerOptions(retry_delay_seconds=0),
+        on_event=seen.append,
+    )
+    task = Task(id="t", name="T", prompt="p", max_retries=2)
+
+    result = await runner.run_task(task, _FlakyAgent(["boom"]))
+
+    assert result.status == RunStatus.SUCCESS
+    assert result.retry_count == 1
+    kinds = [e.event_type for e in seen]
+    assert kinds.count(EventType.TASK_START) == 2
+    assert kinds.count(EventType.RETRY) == 1
+    assert kinds.count(EventType.ERROR) == 1
+    assert kinds.index(EventType.ERROR) < kinds.index(EventType.RETRY)
+    assert [e.event_type for e in result.events] == kinds
+
+
+@pytest.mark.asyncio
+async def test_runner_recovers_when_retry_follows_a_timeout():
+    seen = []
+    runner = BenchmarkRunner(
+        options=RunnerOptions(retry_delay_seconds=0), on_event=seen.append
+    )
+    task = Task(id="t", name="T", prompt="p", timeout_seconds=0.05, max_retries=2)
+
+    result = await runner.run_task(task, _FlakyAgent(["hang"]))
+
+    assert result.status == RunStatus.SUCCESS
+    assert result.error is None
+    assert result.retry_count == 1
+    assert result.output == "ok"
+    assert any(
+        e.event_type == EventType.ERROR and "timeout" in (e.message or "").lower()
+        for e in seen
+    )
