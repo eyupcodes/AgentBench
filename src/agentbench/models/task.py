@@ -61,6 +61,21 @@ class TaskSuite(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
+    def _tasks_are_unique_and_present(self) -> "TaskSuite":
+        """Reject an empty suite and task ids that appear more than once."""
+        if not self.tasks:
+            raise ValueError("suite has no tasks")
+        seen: set[str] = set()
+        repeated: list[str] = []
+        for task in self.tasks:
+            if task.id in seen and task.id not in repeated:
+                repeated.append(task.id)
+            seen.add(task.id)
+        if repeated:
+            raise ValueError(f"duplicate task ids: {', '.join(map(repr, repeated))}")
+        return self
+
+    @model_validator(mode="after")
     def _inherit_suite_defaults(self) -> "TaskSuite":
         """Give tasks that do not set a limit themselves the suite-level default."""
         for task in self.tasks:

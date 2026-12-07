@@ -8,13 +8,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Documentation
+
 - Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
 
+### Fixed
+
+- Invalid dotted paths for `--agent` and custom evaluator types report the full path and the cause (module not importable, no such class, not a subclass of `BaseAgent`/`BaseEvaluator`) instead of a bare `No module named ...` or `issubclass() arg 1 must be a class` (#77).
+
+### Added
+
+- The package ships a PEP 561 `py.typed` marker (included in the wheel), so type checkers use its annotations in downstream projects (#73).
+
+### Fixed
+
+- `exact_match` and `contains` with `case_sensitive: false` treat the Turkish dotted capital `İ` as `i`, so `İstanbul` matches `istanbul`; case-sensitive matching is unchanged (#75).
+- `TaskSuite` rejects a suite with no tasks and task ids that appear more than once, so `agentbench validate` exits 1 and `agentbench run` no longer reports a vacuous `0/0` pass with exit 0 for an empty suite (#71).
+
 ### Changed
+
+- CI also runs on Python 3.13, and the package declares it in its classifiers (#69).
 - Dependabot proposes monthly, grouped updates for GitHub Actions and pip dependencies; CI uses a read-only `contents` token and cancels superseded runs of the same ref (#60).
 - `mypy` runs in strict mode, and CI fails when branch coverage drops below 90% (the gate was 80% on line coverage) (#58).
 
 ### Fixed
+- `agentbench run` exits 1 before running any task when `--output` or `--export-md` is the same file as `--suite` or as the other report, instead of overwriting it (#67).
+- `GenericLLMAgent` keeps the HTTP status in its error when the server's error body is not UTF-8 (previously a `UnicodeDecodeError` hid it) and truncates the body to 2000 bytes instead of copying a whole HTML page into the report (#65).
 - The `json_schema` evaluator falls back to the task's `expected_output` when it has no `expected` (previously any JSON object passed), treats a string `required_keys` as one key instead of its characters, and fails with a clear reason for other non-list values (#56).
 - `GenericLLMAgent` counts tokens only from non-negative integers (string counts were concatenated, so `"5"` + `"3"` gave 53), joins typed `content` parts into text, raises a clear error for a reply that carries an `error` instead of choices or has wrongly typed `choices`, `message` or `tool_calls`, skips malformed tool-call entries, and accepts tool `arguments` that are already an object (#54).
 - The `numeric_tolerance` evaluator passes equal infinities, and fails with a clear reason for a negative, NaN or non-numeric `tolerance` and for boolean values instead of crashing or accepting `True` as `1` (#51).

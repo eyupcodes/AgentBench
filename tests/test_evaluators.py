@@ -510,6 +510,30 @@ def test_exact_match_case_insensitive_uses_casefold():
     assert evaluator.evaluate(_make_context("straße")).passed is True
 
 
+def test_case_insensitive_evaluators_fold_the_turkish_dotted_capital_i():
+    exact = ExactMatchEvaluator(
+        EvaluatorConfig(
+            type="exact_match", expected="istanbul", options={"case_sensitive": False}
+        )
+    )
+    contains = ContainsEvaluator(
+        EvaluatorConfig(
+            type="contains", expected="İSTANBUL", options={"case_sensitive": False}
+        )
+    )
+
+    assert exact.evaluate(_make_context("İstanbul")).passed is True
+    assert contains.evaluate(_make_context("a trip to istanbul")).passed is True
+
+
+def test_case_sensitive_exact_match_still_tells_dotted_capital_i_apart():
+    evaluator = ExactMatchEvaluator(
+        EvaluatorConfig(type="exact_match", expected="istanbul")
+    )
+
+    assert evaluator.evaluate(_make_context("İstanbul")).passed is False
+
+
 def test_contains_matches_decomposed_accents_and_casefolded_text():
     evaluator = ContainsEvaluator(
         EvaluatorConfig(type="contains", expected=["café", "STRASSE"])
@@ -559,3 +583,44 @@ def test_numeric_tolerance_rejects_invalid_tolerance(tolerance):
 def test_numeric_tolerance_rejects_boolean_values():
     assert "Boolean" in _numeric(1, True).reason
     assert _numeric(True, 1).passed is False
+
+
+@pytest.mark.parametrize(
+    ("path", "error", "message"),
+    [
+        (
+            "agentbench_no_such_module.Check",
+            ValueError,
+            "Cannot import 'agentbench_no_such_module.Check'",
+        ),
+        ("os.NoSuchCheck", ValueError, "module 'os' has no attribute 'NoSuchCheck'"),
+        (
+            "os.path.join",
+            TypeError,
+            "'os.path.join' must be a class inheriting from BaseEvaluator",
+        ),
+        (
+            "json.JSONDecoder",
+            TypeError,
+            "'json.JSONDecoder' must be a class inheriting from BaseEvaluator",
+        ),
+    ],
+)
+def test_get_evaluator_reports_invalid_dotted_paths(
+    path: str, error: type[Exception], message: str
+) -> None:
+    from agentbench.evaluators.registry import get_evaluator
+
+    with pytest.raises(error, match=message):
+        get_evaluator(EvaluatorConfig(type=path))
+
+
+def test_get_evaluator_accepts_dotted_path_to_subclass() -> None:
+    from agentbench.evaluators.registry import get_evaluator
+
+    evaluator = get_evaluator(
+        EvaluatorConfig(
+            type="agentbench.evaluators.deterministic.ContainsEvaluator", expected="x"
+        )
+    )
+    assert type(evaluator).__name__ == "ContainsEvaluator"
