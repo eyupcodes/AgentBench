@@ -22,6 +22,12 @@ def test_cli_version():
     assert "AgentBench version" in result.stdout
 
 
+def test_cli_version_flag():
+    result = runner.invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert result.stdout == runner.invoke(app, ["version"]).stdout
+
+
 def test_cli_list_commands():
     res_adapters = runner.invoke(app, ["list-adapters"])
     assert res_adapters.exit_code == 0
