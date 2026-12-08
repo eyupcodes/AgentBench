@@ -222,7 +222,7 @@ asyncio.run(run())
 | `agentbench list-evaluators` | List all supported deterministic evaluation hooks |
 | `agentbench report <report.json>` | View or convert a saved benchmark report |
 | `agentbench init` | Generate a starter suite file (`sample_suite.yaml`) |
-| `agentbench version` | Print current AgentBench version |
+| `agentbench version` (or `agentbench --version`) | Print current AgentBench version |
 
 ### CLI Options for `agentbench run`
 - `-s, --suite`: Path to suite file (`.yaml`, `.yml`, or `.json`).
