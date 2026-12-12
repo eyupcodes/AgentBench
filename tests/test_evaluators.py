@@ -624,3 +624,21 @@ def test_get_evaluator_accepts_dotted_path_to_subclass() -> None:
         )
     )
     assert type(evaluator).__name__ == "ContainsEvaluator"
+
+
+def test_custom_evaluator_empty_module_name_fails_cleanly():
+    result = _custom_from_path(".check").evaluate(_make_context("x"))
+    assert result.passed is False
+    assert result.score == 0.0
+    assert "Cannot load custom function '.check'" in result.reason
+
+
+def test_custom_evaluator_module_failing_on_import_fails_cleanly(tmp_path, monkeypatch):
+    (tmp_path / "broken_eval_module.py").write_text("raise NameError('boom')\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    result = _custom_from_path("broken_eval_module.check").evaluate(_make_context("x"))
+
+    assert result.passed is False
+    assert "Cannot load custom function 'broken_eval_module.check'" in result.reason
+    assert "boom" in result.reason

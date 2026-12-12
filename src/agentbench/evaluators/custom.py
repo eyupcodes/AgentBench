@@ -36,7 +36,9 @@ class CustomEvaluator(BaseEvaluator):
             if isinstance(fn_path, str) and "." in fn_path:
                 try:
                     fn_to_call = _import_callable(fn_path)
-                except (ImportError, AttributeError, TypeError) as e:
+                except (
+                    Exception
+                ) as e:  # the user's module may fail in any way on import
                     return EvaluationResult(
                         evaluator_type="custom",
                         passed=False,
