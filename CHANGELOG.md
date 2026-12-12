@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
+
 ### Fixed
 
 - The `custom` evaluator reports a failed result, naming the path, when its function cannot be loaded for any reason (empty module name, error while importing the module) instead of aborting the run, and a non-string or dotless `function` option now says what was expected (#83).
