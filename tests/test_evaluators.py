@@ -642,3 +642,13 @@ def test_custom_evaluator_module_failing_on_import_fails_cleanly(tmp_path, monke
     assert result.passed is False
     assert "Cannot load custom function 'broken_eval_module.check'" in result.reason
     assert "boom" in result.reason
+
+
+@pytest.mark.parametrize("value", [123, None, "check", ["a.b"]])
+def test_custom_evaluator_rejects_malformed_function_option(value):
+    result = _custom_from_path(value).evaluate(_make_context("x"))
+
+    assert result.passed is False
+    assert result.score == 0.0
+    assert "must be a dotted path" in result.reason
+    assert repr(value) in result.reason
