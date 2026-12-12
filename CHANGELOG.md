@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `custom` evaluator reports a failed result, naming the path, when its function cannot be loaded for any reason (empty module name, error while importing the module) instead of aborting the run, and a non-string or dotless `function` option now says what was expected (#83).
 - Invalid dotted paths for `--agent` and custom evaluator types report the full path and the cause (module not importable, no such class, not a subclass of `BaseAgent`/`BaseEvaluator`) instead of a bare `No module named ...` or `issubclass() arg 1 must be a class` (#77).
 
 ### Added

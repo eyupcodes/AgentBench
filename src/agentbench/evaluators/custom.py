@@ -33,16 +33,25 @@ class CustomEvaluator(BaseEvaluator):
         fn_to_call = self.fn
         if fn_to_call is None and self.config and "function" in self.config.options:
             fn_path = self.config.options["function"]
-            if isinstance(fn_path, str) and "." in fn_path:
-                try:
-                    fn_to_call = _import_callable(fn_path)
-                except (ImportError, AttributeError, TypeError) as e:
-                    return EvaluationResult(
-                        evaluator_type="custom",
-                        passed=False,
-                        score=0.0,
-                        reason=f"Cannot load custom function '{fn_path}': {e}",
-                    )
+            if not isinstance(fn_path, str) or "." not in fn_path:
+                return EvaluationResult(
+                    evaluator_type="custom",
+                    passed=False,
+                    score=0.0,
+                    reason=(
+                        "Custom evaluator option 'function' must be a dotted path "
+                        f"like 'package.module.function', got {fn_path!r}"
+                    ),
+                )
+            try:
+                fn_to_call = _import_callable(fn_path)
+            except Exception as e:  # the user's module may fail in any way on import
+                return EvaluationResult(
+                    evaluator_type="custom",
+                    passed=False,
+                    score=0.0,
+                    reason=f"Cannot load custom function '{fn_path}': {e}",
+                )
 
         if fn_to_call is None:
             return EvaluationResult(
