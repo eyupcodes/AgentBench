@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `agentbench validate` and `load_suite` reject `timeout_seconds`/`default_timeout_seconds` that are zero, negative or not finite, negative `max_retries`/`default_max_retries`, and evaluator weights that are infinite or NaN; before, they passed validation and `run` could print `Avg Score: nan%` (#85).
 - The `custom` evaluator reports a failed result, naming the path, when its function cannot be loaded for any reason (empty module name, error while importing the module) instead of aborting the run, and a non-string or dotless `function` option now says what was expected (#83).
 - Invalid dotted paths for `--agent` and custom evaluator types report the full path and the cause (module not importable, no such class, not a subclass of `BaseAgent`/`BaseEvaluator`) instead of a bare `No module named ...` or `issubclass() arg 1 must be a class` (#77).
 
