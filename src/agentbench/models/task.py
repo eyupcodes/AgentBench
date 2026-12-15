@@ -29,7 +29,7 @@ class EvaluatorConfig(BaseModel):
     type: str  # e.g., "exact_match", "contains", "regex", "json_schema", "tool_call", "custom"
     expected: Any | None = None
     options: dict[str, Any] = Field(default_factory=dict)
-    weight: float = Field(default=1.0, ge=0)
+    weight: float = Field(default=1.0, ge=0, allow_inf_nan=False)
     description: str | None = None
 
 
@@ -44,8 +44,8 @@ class Task(BaseModel):
     tools: list[ToolDefinition] = Field(default_factory=list)
     evaluators: list[EvaluatorConfig] = Field(default_factory=list)
     expected_output: Any | None = None
-    timeout_seconds: float = 30.0
-    max_retries: int = 1
+    timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+    max_retries: int = Field(default=1, ge=0)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -56,8 +56,8 @@ class TaskSuite(BaseModel):
     version: str = "1.0"
     description: str | None = None
     tasks: list[Task] = Field(default_factory=list)
-    default_timeout_seconds: float = 30.0
-    default_max_retries: int = 1
+    default_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+    default_max_retries: int = Field(default=1, ge=0)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")

@@ -211,3 +211,60 @@ def test_load_suite_rejects_duplicate_ids_from_yaml(tmp_path):
 
     with pytest.raises(ValidationError, match="duplicate task ids: 'a'"):
         load_suite(path)
+
+
+@pytest.mark.parametrize(
+    "task_extra",
+    [
+        {"timeout_seconds": -5},
+        {"timeout_seconds": 0},
+        {"timeout_seconds": float("nan")},
+        {"timeout_seconds": float("inf")},
+        {"max_retries": -1},
+        {"evaluators": [{"type": "exact_match", "weight": float("inf")}]},
+        {"evaluators": [{"type": "exact_match", "weight": -1}]},
+    ],
+)
+def test_invalid_task_limits_and_weights_are_rejected(task_extra):
+    task = {"id": "a", "name": "A", "prompt": "p", **task_extra}
+    with pytest.raises(ValidationError):
+        TaskSuite.model_validate({"name": "s", "tasks": [task]})
+
+
+@pytest.mark.parametrize(
+    "suite_extra",
+    [
+        {"default_timeout_seconds": 0},
+        {"default_timeout_seconds": -1},
+        {"default_timeout_seconds": float("nan")},
+        {"default_max_retries": -1},
+    ],
+)
+def test_invalid_suite_defaults_are_rejected(suite_extra):
+    task = {"id": "a", "name": "A", "prompt": "p"}
+    with pytest.raises(ValidationError):
+        TaskSuite.model_validate({"name": "s", "tasks": [task], **suite_extra})
+
+
+def test_zero_retries_and_small_timeouts_are_still_valid():
+    task = {"id": "a", "name": "A", "prompt": "p", "max_retries": 0}
+    suite = TaskSuite.model_validate(
+        {"name": "s", "tasks": [task], "default_timeout_seconds": 0.01}
+    )
+    assert suite.tasks[0].max_retries == 0
+    assert suite.tasks[0].timeout_seconds == 0.01
+
+
+def test_validate_command_reports_a_negative_timeout(tmp_path):
+    from typer.testing import CliRunner
+
+    from agentbench.cli import app
+
+    path = tmp_path / "suite.yaml"
+    path.write_text(
+        "name: s\ntasks:\n  - {id: a, name: A, prompt: p, timeout_seconds: -5}\n",
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["validate", str(path)])
+    assert result.exit_code == 1
+    assert "timeout_seconds" in result.output
