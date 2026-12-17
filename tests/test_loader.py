@@ -6,7 +6,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from agentbench.loader import load_suite, save_suite
+from agentbench.loader import SuiteFileError, load_suite, save_suite
 from agentbench.models.task import TaskSuite
 
 
@@ -112,8 +112,8 @@ def test_load_suite_rejects_non_mapping_root(tmp_path, content):
 @pytest.mark.parametrize(
     ("suffix", "content", "error"),
     [
-        (".yaml", "tasks: [", yaml.YAMLError),
-        (".json", '{"tasks": [', json.JSONDecodeError),
+        (".yaml", "tasks: [", SuiteFileError),
+        (".json", '{"tasks": [', SuiteFileError),
     ],
 )
 def test_load_suite_rejects_malformed_content(tmp_path, suffix, content, error):
@@ -268,3 +268,40 @@ def test_validate_command_reports_a_negative_timeout(tmp_path):
     result = CliRunner().invoke(app, ["validate", str(path)])
     assert result.exit_code == 1
     assert "timeout_seconds" in result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "expected"),
+    [
+        ("broken.json", b'{"tasks": [', "invalid JSON"),
+        ("broken.yaml", b"tasks: [\n", "invalid YAML"),
+        ("latin.yaml", b"name: caf\xe9\n", "not valid UTF-8"),
+        ("noext", b"{\n  bad", "invalid YAML"),
+    ],
+)
+def test_load_suite_parse_errors_name_the_file(tmp_path, name, data, expected):
+    path = tmp_path / name
+    path.write_bytes(data)
+
+    with pytest.raises(SuiteFileError) as exc_info:
+        load_suite(path)
+
+    message = str(exc_info.value)
+    assert message.startswith(f"{path}: ")
+    assert expected in message
+    assert exc_info.value.__cause__ is not None
+
+
+def test_validate_command_prints_the_file_for_a_broken_suite(tmp_path):
+    from typer.testing import CliRunner
+
+    from agentbench.cli import app
+
+    path = tmp_path / "broken.json"
+    path.write_text("{bad", encoding="utf-8")
+
+    result = CliRunner().invoke(app, ["validate", str(path)])
+
+    assert result.exit_code == 1
+    assert "invalid JSON" in result.output
+    assert path.name in result.output
