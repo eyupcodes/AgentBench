@@ -6,7 +6,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from agentbench.loader import load_suite, save_suite
+from agentbench.loader import SuiteFileError, load_suite, save_suite
 from agentbench.models.task import TaskSuite
 
 
@@ -112,8 +112,8 @@ def test_load_suite_rejects_non_mapping_root(tmp_path, content):
 @pytest.mark.parametrize(
     ("suffix", "content", "error"),
     [
-        (".yaml", "tasks: [", yaml.YAMLError),
-        (".json", '{"tasks": [', json.JSONDecodeError),
+        (".yaml", "tasks: [", SuiteFileError),
+        (".json", '{"tasks": [', SuiteFileError),
     ],
 )
 def test_load_suite_rejects_malformed_content(tmp_path, suffix, content, error):
