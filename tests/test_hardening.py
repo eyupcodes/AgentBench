@@ -1,8 +1,10 @@
 """Hardening tests for error paths, edge cases, HTTP adapter mocking, and loader exceptions."""
 
+import asyncio
 import io
 import json
 import tempfile
+import time
 import urllib.error
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -448,3 +450,47 @@ async def test_http_llm_skips_malformed_tool_calls_and_accepts_object_arguments(
         ("lookup", {"q": "x"})
     ]
     assert resp.output == {"tool_calls": 1}
+
+
+def _slow_urlopen(delay: float):
+    def fake_urlopen(req, timeout):
+        time.sleep(delay)
+        body = {"choices": [{"message": {"content": "ok"}}]}
+        response = MagicMock()
+        response.__enter__.return_value = io.BytesIO(json.dumps(body).encode("utf-8"))
+        return response
+
+    return fake_urlopen
+
+
+@pytest.mark.asyncio
+async def test_http_llm_requests_run_concurrently():
+    task = Task(id="t1", name="Task 1", prompt="Hello")
+    agent = GenericLLMAgent(api_key="test-key", base_url="https://llm.example/v1")
+
+    started = time.monotonic()
+    with patch("urllib.request.urlopen", side_effect=_slow_urlopen(0.3)):
+        responses = await asyncio.gather(
+            *(agent.run(task, AgentExecutionContext(task=task)) for _ in range(4))
+        )
+    elapsed = time.monotonic() - started
+
+    assert [r.output for r in responses] == ["ok"] * 4
+    # Run one after the other, four requests would take 1.2 seconds.
+    assert elapsed < 0.9
+
+
+@pytest.mark.asyncio
+async def test_http_llm_slow_request_is_cut_off_by_wait_for():
+    task = Task(id="t1", name="Task 1", prompt="Hello")
+    agent = GenericLLMAgent(api_key="test-key", base_url="https://llm.example/v1")
+
+    started = time.monotonic()
+    with patch("urllib.request.urlopen", side_effect=_slow_urlopen(0.6)):
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(
+                agent.run(task, AgentExecutionContext(task=task)), timeout=0.1
+            )
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 0.4
