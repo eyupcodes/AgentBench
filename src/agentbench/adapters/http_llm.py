@@ -1,5 +1,6 @@
 """Generic HTTP / OpenAI-compatible LLM agent adapter."""
 
+import asyncio
 import json
 import os
 import urllib.error
@@ -57,6 +58,12 @@ def _http_error_text(error: urllib.error.HTTPError) -> str:
         return ""
     text = " ".join(raw[:_MAX_ERROR_BODY_BYTES].decode("utf-8", "replace").split())
     return text + "..." if len(raw) > _MAX_ERROR_BODY_BYTES else text
+
+
+def _post_json(req: urllib.request.Request, timeout: float) -> Any:
+    """Send ``req`` and decode the JSON reply (blocking; call from a thread)."""
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 class GenericLLMAgent(BaseAgent):
@@ -141,8 +148,9 @@ class GenericLLMAgent(BaseAgent):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=task.timeout_seconds) as resp:
-                resp_data = json.loads(resp.read().decode("utf-8"))
+            # urllib blocks, so run it in a worker thread: that keeps the event loop
+            # free for other tasks (--concurrency) and lets wait_for enforce timeouts.
+            resp_data = await asyncio.to_thread(_post_json, req, task.timeout_seconds)
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"HTTP Error {e.code}: {_http_error_text(e)}") from e
         except Exception as e:

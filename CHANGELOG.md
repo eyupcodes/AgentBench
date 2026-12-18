@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `GenericLLMAgent` HTTP adapter sends its request from a worker thread instead of blocking the event loop, so `--concurrency` now overlaps HTTP requests and the task timeout can cancel a slow endpoint (#89).
 - `load_suite`, `agentbench validate` and `agentbench run` name the suite file when it is invalid JSON, invalid YAML or not UTF-8 (`<path>: invalid JSON (... at line 1, column 2)`) instead of printing a bare parser or codec message; the new `SuiteFileError` is a `ValueError`, so it replaces `json.JSONDecodeError`/`yaml.YAMLError`/`UnicodeDecodeError` for such files (#87).
 - `agentbench validate` and `load_suite` reject `timeout_seconds`/`default_timeout_seconds` that are zero, negative or not finite, negative `max_retries`/`default_max_retries`, and evaluator weights that are infinite or NaN; before, they passed validation and `run` could print `Avg Score: nan%` (#85).
 - The `custom` evaluator reports a failed result, naming the path, when its function cannot be loaded for any reason (empty module name, error while importing the module) instead of aborting the run, and a non-string or dotless `function` option now says what was expected (#83).
