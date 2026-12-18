@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
+
 ### Fixed
 
 - The `GenericLLMAgent` HTTP adapter sends its request from a worker thread instead of blocking the event loop, so `--concurrency` now overlaps HTTP requests and the task timeout can cancel a slow endpoint (#89).
