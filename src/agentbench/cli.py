@@ -3,6 +3,7 @@
 import asyncio
 import os
 from pathlib import Path
+from typing import NoReturn
 
 import typer
 from rich.console import Console
@@ -330,6 +331,13 @@ def report(
         print_cli_report(rep, console=console)
 
 
+def _init_failed(error: OSError) -> NoReturn:
+    console.print(
+        f"[bold red]Failed to initialize sample suite:[/] {escape(str(error))}"
+    )
+    raise typer.Exit(code=1) from error
+
+
 @app.command()
 def init(
     target_dir: Path = typer.Option(
@@ -337,8 +345,11 @@ def init(
     ),
 ) -> None:
     """Generate a starter benchmark suite YAML file and directory structure."""
-    target_dir.mkdir(parents=True, exist_ok=True)
     sample_suite_file = target_dir / "sample_suite.yaml"
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        _init_failed(e)
 
     if sample_suite_file.exists():
         console.print(

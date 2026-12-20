@@ -507,3 +507,15 @@ def test_cli_validate_and_run_reject_unusable_suites(tmp_path, content, message)
     assert message in validated.output
     assert ran.exit_code == 1
     assert "0/0" not in ran.output
+
+
+def test_cli_init_reports_target_that_is_a_file(tmp_path):
+    target = tmp_path / "not-a-dir"
+    target.write_text("x", encoding="utf-8")
+
+    result = runner.invoke(app, ["init", "--dir", str(target)])
+
+    assert result.exit_code == 1
+    assert "Failed to initialize sample suite" in result.output
+    assert "Traceback" not in result.output
+    assert isinstance(result.exception, SystemExit)
