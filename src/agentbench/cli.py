@@ -351,6 +351,9 @@ def init(
     except OSError as e:
         _init_failed(e)
 
+    if sample_suite_file.is_dir():
+        _init_failed(IsADirectoryError(f"{sample_suite_file} is a directory"))
+
     if sample_suite_file.exists():
         console.print(
             f"[yellow]File {sample_suite_file} already exists. Skipping creation.[/yellow]"
@@ -414,7 +417,10 @@ def init(
         ],
     )
 
-    save_suite(sample_suite, sample_suite_file)
+    try:
+        save_suite(sample_suite, sample_suite_file)
+    except OSError as e:
+        _init_failed(e)
     console.print(f"[bold green]Initialized sample suite:[/] {sample_suite_file}")
     console.print("Run it with:")
     console.print(

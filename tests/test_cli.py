@@ -519,3 +519,26 @@ def test_cli_init_reports_target_that_is_a_file(tmp_path):
     assert "Failed to initialize sample suite" in result.output
     assert "Traceback" not in result.output
     assert isinstance(result.exception, SystemExit)
+
+
+def test_cli_init_reports_directory_in_place_of_suite_file(tmp_path):
+    (tmp_path / "sample_suite.yaml").mkdir()
+
+    result = runner.invoke(app, ["init", "--dir", str(tmp_path)])
+
+    assert result.exit_code == 1
+    assert "is a directory" in result.output
+    assert "Skipping" not in result.output
+
+
+def test_cli_init_reports_unwritable_suite_file(tmp_path, monkeypatch):
+    def deny(*_args, **_kwargs):
+        raise PermissionError(13, "Permission denied", "sample_suite.yaml")
+
+    monkeypatch.setattr("agentbench.cli.save_suite", deny)
+
+    result = runner.invoke(app, ["init", "--dir", str(tmp_path)])
+
+    assert result.exit_code == 1
+    assert "Failed to initialize sample suite" in result.output
+    assert "Permission denied" in result.output
