@@ -158,3 +158,27 @@ def test_print_cli_report_renders_bracketed_error_text():
     output = buffer.getvalue()
     assert "bad [/oops] and [Errno 2]" in output
     assert "t[/x]" in output
+
+
+def test_json_report_keeps_values_pydantic_cannot_serialize(tmp_path):
+    class Opaque:
+        def __repr__(self) -> str:
+            return "<Opaque>"
+
+    r1 = TaskRunResult(
+        task_id="t1",
+        task_name="Task 1",
+        agent_name="MockAgent",
+        status=RunStatus.SUCCESS,
+        passed=True,
+        overall_score=1.0,
+        output={"value": Opaque(), "n": 1},
+    )
+    report = BenchmarkReport.from_results(
+        suite_name="S", agent_name="MockAgent", results=[r1]
+    )
+
+    path = save_report_json(report, tmp_path / "report.json")
+
+    loaded = load_report_json(path)
+    assert loaded.results[0].output == {"value": "<Opaque>", "n": 1}

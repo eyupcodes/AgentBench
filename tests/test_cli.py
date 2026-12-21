@@ -542,3 +542,44 @@ def test_cli_init_reports_unwritable_suite_file(tmp_path, monkeypatch):
     assert result.exit_code == 1
     assert "Failed to initialize sample suite" in result.output
     assert "Permission denied" in result.output
+
+
+def test_cli_run_saves_report_when_agent_output_is_not_json_serializable(
+    tmp_path, monkeypatch
+):
+    class OpaqueAgent(MockAgent):
+        async def run(self, task, context):
+            response = await super().run(task, context)
+            response.metadata["handle"] = object()
+            response.output = object()
+            return response
+
+    monkeypatch.setitem(_ADAPTER_REGISTRY, "opaque", OpaqueAgent)
+    suite_path = _write_suite(tmp_path)
+    out = tmp_path / "report.json"
+    md = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "-s",
+            str(suite_path),
+            "-a",
+            "opaque",
+            "--retries",
+            "0",
+            "-o",
+            str(out),
+            "--export-md",
+            str(md),
+        ],
+    )
+
+    assert result.exit_code in (0, 1), result.output
+    assert "Traceback" not in result.output
+    assert (
+        "object object at"
+        in json.loads(out.read_text(encoding="utf-8"))["results"][0]["output"]
+    )
+    assert md.is_file()
