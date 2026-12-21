@@ -3,17 +3,23 @@
 import json
 from pathlib import Path
 
+from pydantic_core import to_json
+
 from agentbench.models.report import BenchmarkReport
 
 
 def save_report_json(
     report: BenchmarkReport, file_path: str | Path, indent: int = 2
 ) -> Path:
-    """Serialize a BenchmarkReport to a JSON file."""
+    """Serialize a BenchmarkReport to a JSON file.
+
+    Values JSON cannot represent (for example an arbitrary object returned by a
+    custom agent) are written as their ``repr()`` instead of aborting the save.
+    """
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(report.model_dump_json(indent=indent))
+    with open(path, "wb") as f:
+        f.write(to_json(report, indent=indent, fallback=repr))
     return path
 
 
