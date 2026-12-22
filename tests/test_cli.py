@@ -584,3 +584,19 @@ def test_cli_run_saves_report_when_agent_output_is_not_json_serializable(
         in json.loads(out.read_text(encoding="utf-8"))["results"][0]["output"]
     )
     assert md.is_file()
+
+
+def test_cli_validate_and_run_report_schema_errors_in_one_line_naming_the_file(
+    tmp_path,
+):
+    suite = tmp_path / "suite.yaml"
+    suite.write_text("tasks: [1]\n", encoding="utf-8")
+
+    for args in (["validate", str(suite)], ["run", "-s", str(suite), "-a", "scripted"]):
+        result = runner.invoke(app, args)
+        text = " ".join(result.output.split())
+
+        assert result.exit_code == 1
+        assert f"{suite}: name: Field required; tasks[0]:" in text
+        assert "errors.pydantic.dev" not in text
+        assert "validation error for TaskSuite" not in text

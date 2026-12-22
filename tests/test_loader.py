@@ -6,7 +6,12 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from agentbench.loader import SuiteFileError, load_suite, save_suite
+from agentbench.loader import (
+    SuiteFileError,
+    describe_validation_error,
+    load_suite,
+    save_suite,
+)
 from agentbench.models.task import TaskSuite
 
 
@@ -305,3 +310,37 @@ def test_validate_command_prints_the_file_for_a_broken_suite(tmp_path):
     assert result.exit_code == 1
     assert "invalid JSON" in result.output
     assert path.name in result.output
+
+
+def test_describe_validation_error_names_file_and_field_paths(tmp_path, suite_data):
+    del suite_data["tasks"][0]["prompt"]
+    del suite_data["name"]
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(suite_data), encoding="utf-8")
+
+    with pytest.raises(ValidationError) as exc_info:
+        load_suite(path)
+    message = describe_validation_error(path, exc_info.value)
+
+    assert message.startswith(f"{path}: ")
+    assert "name: Field required" in message
+    assert "tasks[0].prompt: Field required" in message
+    assert "\n" not in message
+    assert "errors.pydantic.dev" not in message
+
+
+def test_describe_validation_error_drops_prefix_and_counts_the_rest(tmp_path):
+    path = tmp_path / "empty.yaml"
+    path.write_text("name: x\ntasks: []\n", encoding="utf-8")
+    with pytest.raises(ValidationError) as exc_info:
+        load_suite(path)
+    assert describe_validation_error(path, exc_info.value) == (
+        f"{path}: suite has no tasks"
+    )
+
+    path.write_text("tasks: [1, 2, 3, 4]\n", encoding="utf-8")
+    with pytest.raises(ValidationError) as exc_info:
+        load_suite(path)
+    message = describe_validation_error(path, exc_info.value)
+    assert message.endswith("(+2 more)")
+    assert message.count(";") == 2
