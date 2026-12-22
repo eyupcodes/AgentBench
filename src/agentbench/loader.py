@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import yaml
+from pydantic import ValidationError
 
 from agentbench.models.task import TaskSuite
 
@@ -33,6 +34,27 @@ def _parse(path: Path, content: str) -> object:
         where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
         problem = getattr(exc, "problem", None) or "invalid syntax"
         raise SuiteFileError(f"{path}: invalid YAML ({problem}{where})") from exc
+
+
+def describe_validation_error(
+    path: str | Path, error: ValidationError, shown: int = 3
+) -> str:
+    """One line for a schema error: the file, then the first few field problems.
+
+    ``tasks[0].prompt: Field required; name: Field required (+2 more)``. Pydantic's
+    ``Value error, `` prefix on custom validator messages is dropped.
+    """
+    problems = []
+    for item in error.errors()[:shown]:
+        where = "".join(
+            f"[{part}]" if isinstance(part, int) else f".{part}" for part in item["loc"]
+        ).lstrip(".")
+        message = item["msg"].removeprefix("Value error, ")
+        problems.append(f"{where}: {message}" if where else message)
+    hidden = error.error_count() - shown
+    return (
+        f"{path}: " + "; ".join(problems) + (f" (+{hidden} more)" if hidden > 0 else "")
+    )
 
 
 def load_suite(file_path: str | Path) -> TaskSuite:

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
@@ -13,7 +14,7 @@ from rich.table import Table
 from agentbench import __version__
 from agentbench.adapters.registry import get_adapter, list_adapters
 from agentbench.evaluators.registry import list_evaluators
-from agentbench.loader import load_suite, save_suite
+from agentbench.loader import describe_validation_error, load_suite, save_suite
 from agentbench.models.event import AgentEvent
 from agentbench.models.task import (
     EvaluatorConfig,
@@ -167,6 +168,12 @@ def run(
 
     try:
         task_suite = load_suite(suite)
+    except ValidationError as e:
+        console.print(
+            "[bold red]Failed to load suite:[/] "
+            f"{escape(describe_validation_error(suite, e))}"
+        )
+        raise typer.Exit(code=1) from e
     except Exception as e:
         console.print(f"[bold red]Failed to load suite:[/] {escape(str(e))}")
         raise typer.Exit(code=1) from e
@@ -266,6 +273,12 @@ def validate(
                 f"    - [cyan]{escape(t.id)}[/]: {escape(t.name)} "
                 f"(Evaluators: {escape(', '.join(eval_names))})"
             )
+    except ValidationError as e:
+        console.print(
+            "[bold red]Validation error:[/] "
+            f"{escape(describe_validation_error(suite, e))}"
+        )
+        raise typer.Exit(code=1) from e
     except Exception as e:
         console.print(f"[bold red]Validation error:[/] {escape(str(e))}")
         raise typer.Exit(code=1) from e

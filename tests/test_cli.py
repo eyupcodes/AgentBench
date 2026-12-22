@@ -504,7 +504,8 @@ def test_cli_validate_and_run_reject_unusable_suites(tmp_path, content, message)
     ran = runner.invoke(app, ["run", "-s", str(suite), "-a", "scripted"])
 
     assert validated.exit_code == 1
-    assert message in validated.output
+    # The message now follows the file path, so Rich may wrap it across lines.
+    assert message in " ".join(validated.output.split())
     assert ran.exit_code == 1
     assert "0/0" not in ran.output
 
