@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `agentbench validate` and `agentbench run` report a suite that fails schema validation as one line that names the file and the first few field problems (`suite.yaml: name: Field required; tasks[0].prompt: Field required (+1 more)`) instead of pydantic's multi-line report; `load_suite` still raises `ValidationError` (#95).
 - `agentbench run --output` and `save_report_json` write an agent output or tool payload that is not JSON-serializable (for example an arbitrary object) as its `repr()` instead of failing with a `PydanticSerializationError` traceback after the run and losing the report (#93).
 - `agentbench init` reports a `--dir` that is a file, an unwritable directory or suite file, and a directory named `sample_suite.yaml` as a one-line `Failed to initialize sample suite:` error (exit 1) instead of a traceback or a silent skip (#91).
 - The `GenericLLMAgent` HTTP adapter sends its request from a worker thread instead of blocking the event loop, so `--concurrency` now overlaps HTTP requests and the task timeout can cancel a slow endpoint (#89).
