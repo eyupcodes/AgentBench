@@ -182,3 +182,47 @@ def test_json_report_keeps_values_pydantic_cannot_serialize(tmp_path):
 
     loaded = load_report_json(path)
     assert loaded.results[0].output == {"value": "<Opaque>", "n": 1}
+
+
+def _row_cells(line: str) -> list[str]:
+    """Split a Markdown table row on unescaped pipes, without the outer ones."""
+    import re
+
+    return re.split(r"(?<!\\)\|", line)[1:-1]
+
+
+def test_markdown_cells_escape_pipes_and_line_breaks():
+    result = TaskRunResult(
+        task_id="t|1",
+        task_name="A | B",
+        agent_name="MockAgent",
+        status=RunStatus.ERROR,
+        passed=False,
+        overall_score=0.0,
+        error="boom\nline2 | more\r\nline3",
+    )
+    report = BenchmarkReport.from_results("Demo|Suite", "MockAgent", [result])
+
+    lines = generate_markdown_report(report).splitlines()
+    rows = [line for line in lines if line.startswith("| `t")]
+
+    assert len(rows) == 1
+    cells = _row_cells(rows[0])
+    assert len(cells) == 8
+    assert cells[0].strip() == "`t\\|1`"
+    assert cells[1].strip() == "A \\| B"
+    assert cells[7].strip() == "boom line2 \\| more line3"
+
+
+def test_markdown_task_id_with_a_backtick_stays_one_code_span():
+    result = TaskRunResult(
+        task_id="a`b",
+        task_name="Task",
+        agent_name="MockAgent",
+        status=RunStatus.SUCCESS,
+        passed=True,
+        overall_score=1.0,
+    )
+    report = BenchmarkReport.from_results("Demo", "MockAgent", [result])
+
+    assert "| ``a`b`` | Task |" in generate_markdown_report(report)
