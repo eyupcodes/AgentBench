@@ -1,5 +1,7 @@
 """Terminal and Markdown formatters for benchmark results and metrics."""
 
+import re
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -107,15 +109,24 @@ def print_cli_report(
 
 
 def _cell(text: str) -> str:
-    """Make ``text`` safe inside a Markdown table cell: one line, no bare pipes."""
-    return " ".join(text.split()).replace("|", "\\|")
+    """Make ``text`` safe inside a Markdown table cell: one line, no bare pipes.
+
+    Only line breaks become spaces, so ids that differ in spacing stay distinct.
+    """
+    return " ".join(text.splitlines()).replace("|", "\\|")
 
 
 def _code_cell(text: str) -> str:
-    """Like ``_cell`` but as an inline code span, which may hold backticks."""
+    """Like ``_cell`` but as an inline code span, which may hold backticks.
+
+    The fence is longer than any backtick run in the text, and the text is padded
+    with a space when it starts or ends with a backtick.
+    """
     text = _cell(text)
-    fence = "``" if "`" in text else "`"
-    return f"{fence}{text}{fence}"
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
 
 
 def generate_markdown_report(report: BenchmarkReport) -> str:
