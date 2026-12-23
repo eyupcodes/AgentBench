@@ -106,6 +106,18 @@ def print_cli_report(
     console.print(table)
 
 
+def _cell(text: str) -> str:
+    """Make ``text`` safe inside a Markdown table cell: one line, no bare pipes."""
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def _code_cell(text: str) -> str:
+    """Like ``_cell`` but as an inline code span, which may hold backticks."""
+    text = _cell(text)
+    fence = "``" if "`" in text else "`"
+    return f"{fence}{text}{fence}"
+
+
 def generate_markdown_report(report: BenchmarkReport) -> str:
     """Generate a clean markdown report string."""
     lines = [
@@ -139,7 +151,7 @@ def generate_markdown_report(report: BenchmarkReport) -> str:
             else "All checks passed"
         )
         lines.append(
-            f"| `{r.task_id}` | {r.task_name} | {status_str} | {r.overall_score * 100:.0f}% | {r.execution_time_seconds:.2f} | {len(r.tool_calls)} | {r.retry_count} | {reasons} |"
+            f"| {_code_cell(r.task_id)} | {_cell(r.task_name)} | {status_str} | {r.overall_score * 100:.0f}% | {r.execution_time_seconds:.2f} | {len(r.tool_calls)} | {r.retry_count} | {_cell(reasons)} |"
         )
 
     lines.append("")
