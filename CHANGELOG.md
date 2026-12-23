@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
+
 ### Fixed
 
 - The Markdown report (`agentbench run --export-md`, `agentbench report --md`) escapes `|` and turns line breaks into spaces in task ids, names and failure reasons, so a task named `A | B`, a regex reason or a multi-line agent error no longer adds columns or splits the table row (#97).
