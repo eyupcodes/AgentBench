@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Markdown report writes a task id containing backticks with a fence longer than any backtick run in it (padded when it starts or ends with one) and only turns line breaks into spaces, so ids such as ``a``**b** render literally and ids that differ only in spacing stay distinct (#99).
 - The Markdown report (`agentbench run --export-md`, `agentbench report --md`) escapes `|` and turns line breaks into spaces in task ids, names and failure reasons, so a task named `A | B`, a regex reason or a multi-line agent error no longer adds columns or splits the table row (#97).
 - `agentbench validate` and `agentbench run` report a suite that fails schema validation as one line that names the file and the first few field problems (`suite.yaml: name: Field required; tasks[0].prompt: Field required (+1 more)`) instead of pydantic's multi-line report; `load_suite` still raises `ValidationError` (#95).
 - `agentbench run --output` and `save_report_json` write an agent output or tool payload that is not JSON-serializable (for example an arbitrary object) as its `repr()` instead of failing with a `PydanticSerializationError` traceback after the run and losing the report (#93).

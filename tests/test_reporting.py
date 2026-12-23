@@ -226,3 +226,31 @@ def test_markdown_task_id_with_a_backtick_stays_one_code_span():
     report = BenchmarkReport.from_results("Demo", "MockAgent", [result])
 
     assert "| ``a`b`` | Task |" in generate_markdown_report(report)
+
+
+def _id_cell(task_id: str) -> str:
+    result = TaskRunResult(
+        task_id=task_id,
+        task_name="Task",
+        agent_name="MockAgent",
+        status=RunStatus.SUCCESS,
+        passed=True,
+        overall_score=1.0,
+    )
+    report = BenchmarkReport.from_results("Demo", "MockAgent", [result])
+    row = next(
+        line
+        for line in generate_markdown_report(report).splitlines()
+        if "| Task |" in line
+    )
+    return row.split(" | Task |")[0].removeprefix("| ")
+
+
+def test_markdown_task_id_fence_is_longer_than_any_backtick_run():
+    assert _id_cell("a``**b**") == "```a``**b**```"
+    assert _id_cell("`edge`") == "`` `edge` ``"
+
+
+def test_markdown_task_ids_differing_in_spacing_stay_distinct():
+    assert _id_cell("a  b") == "`a  b`"
+    assert _id_cell("a b") == "`a b`"
