@@ -221,6 +221,7 @@ asyncio.run(run())
 | `agentbench list-adapters` | List all built-in and registered agent adapters |
 | `agentbench list-evaluators` | List all supported deterministic evaluation hooks |
 | `agentbench report <report.json>` | View or convert a saved benchmark report |
+| `agentbench compare <baseline.json> <candidate.json>` | Compare two saved reports and exit `1` if the candidate is worse |
 | `agentbench init` | Generate a starter suite file (`sample_suite.yaml`) |
 | `agentbench version` (or `agentbench --version`) | Print current AgentBench version |
 
@@ -237,6 +238,17 @@ asyncio.run(run())
 - `-v, --verbose`: Show live step-by-step event trace.
 
 `agentbench run` exits with code `1` if any task failed, timed out or errored, and `0` when every task passed, so it can gate CI. With `--min-pass-rate`, the exit code depends only on the pass rate threshold.
+
+### Comparing two runs
+
+```bash
+agentbench run -s suite.yaml -a my_module.MyAgent -o baseline.json
+# ... change the prompt, model or tools ...
+agentbench run -s suite.yaml -a my_module.MyAgent -o candidate.json
+agentbench compare baseline.json candidate.json
+```
+
+`agentbench compare` prints the pass rate and average score of both reports, then lists the tasks that newly fail, newly pass or exist in only one report, and exits `1` when the candidate regressed. By default the pass rate must not drop at all; `--max-pass-rate-drop POINTS` allows a drop (for non-deterministic agents), `--max-score-drop DROP` also gates the average score (0-1), and `--export-md PATH` writes a Markdown summary for pull request comments. A task that breaks while another is fixed is listed as newly failing even when the pass rate does not move. In Python: `compare_reports(baseline, candidate, max_pass_rate_drop=0.0)` from `agentbench.reporting`.
 
 ---
 
