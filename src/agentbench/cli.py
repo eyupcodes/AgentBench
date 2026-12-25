@@ -23,6 +23,11 @@ from agentbench.models.task import (
     ToolDefinition,
     ToolParameter,
 )
+from agentbench.reporting.compare import (
+    compare_reports,
+    format_comparison,
+    generate_markdown_comparison,
+)
 from agentbench.reporting.formatter import generate_markdown_report, print_cli_report
 from agentbench.reporting.json_report import load_report_json, save_report_json
 from agentbench.runner.context import RunnerOptions
@@ -342,6 +347,67 @@ def report(
         console.print(generate_markdown_report(rep), markup=False, highlight=False)
     else:
         print_cli_report(rep, console=console)
+
+
+@app.command()
+def compare(
+    baseline: Path = typer.Argument(..., help="Baseline JSON report."),
+    candidate: Path = typer.Argument(..., help="Candidate JSON report."),
+    max_pass_rate_drop: float = typer.Option(
+        0.0,
+        "--max-pass-rate-drop",
+        help="Allowed drop of the pass rate, in percentage points (default 0).",
+    ),
+    max_score_drop: float | None = typer.Option(
+        None,
+        "--max-score-drop",
+        help="Also fail if the average score (0..1) drops by more than this.",
+    ),
+    export_md: Path | None = typer.Option(
+        None, "--export-md", help="File path to export a Markdown summary."
+    ),
+) -> None:
+    """Exit 1 if CANDIDATE is worse than BASELINE; list the tasks that changed."""
+    if export_md is not None:
+        for label, path in (("baseline", baseline), ("candidate", candidate)):
+            if _same_file(export_md, path):
+                console.print(
+                    f"[bold red]--export-md must not be the {label} report:[/] "
+                    f"{escape(str(export_md))}"
+                )
+                raise typer.Exit(code=1)
+    _check_output_path(export_md)
+    reports = []
+    for label, path in (("baseline", baseline), ("candidate", candidate)):
+        try:
+            reports.append(load_report_json(path))
+        except Exception as e:
+            console.print(
+                f"[bold red]Failed to load {label} report:[/] {escape(f'{path}: {e}')}"
+            )
+            raise typer.Exit(code=1) from e
+    try:
+        comparison = compare_reports(
+            reports[0],
+            reports[1],
+            max_pass_rate_drop=max_pass_rate_drop,
+            max_score_drop=max_score_drop,
+        )
+    except ValueError as e:
+        console.print(f"[bold red]Invalid option:[/] {escape(str(e))}")
+        raise typer.Exit(code=2) from e
+
+    console.print(format_comparison(comparison), markup=False, highlight=False)
+    if export_md:
+        try:
+            export_md.parent.mkdir(parents=True, exist_ok=True)
+            export_md.write_text(generate_markdown_comparison(comparison), "utf-8")
+        except OSError as e:
+            console.print(f"[bold red]Failed to write report:[/] {escape(str(e))}")
+            raise typer.Exit(code=1) from e
+        console.print(f"[bold green]Saved Markdown summary to:[/] {export_md}")
+    if comparison.regressed:
+        raise typer.Exit(code=1)
 
 
 def _init_failed(error: OSError) -> NoReturn:

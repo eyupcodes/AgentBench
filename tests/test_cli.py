@@ -600,3 +600,124 @@ def test_cli_validate_and_run_report_schema_errors_in_one_line_naming_the_file(
         assert f"{suite}: name: Field required; tasks[0]:" in text
         assert "errors.pydantic.dev" not in text
         assert "validation error for TaskSuite" not in text
+
+
+def _saved_report(tmp_path: Path, name: str, outcomes: dict[str, bool], **kw) -> Path:
+    from agentbench.models.report import BenchmarkReport
+    from agentbench.models.result import RunStatus, TaskRunResult
+    from agentbench.reporting.json_report import save_report_json
+
+    results = [
+        TaskRunResult(
+            task_id=task_id,
+            task_name=task_id,
+            agent_name="a",
+            status=RunStatus.SUCCESS if ok else RunStatus.FAILURE,
+            passed=ok,
+            overall_score=1.0 if ok else 0.0,
+        )
+        for task_id, ok in outcomes.items()
+    ]
+    report = BenchmarkReport.from_results(kw.get("suite", "s"), "a", results)
+    return save_report_json(report, tmp_path / name)
+
+
+def test_cli_compare_passes_for_identical_reports(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True, "t2": True})
+
+    result = runner.invoke(app, ["compare", str(base), str(base)])
+
+    assert result.exit_code == 0, result.output
+    assert "PASS" in result.output
+
+
+def test_cli_compare_fails_on_a_regression_and_names_the_task(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True, "t2": True})
+    cand = _saved_report(tmp_path, "c.json", {"t1": True, "t2": False})
+
+    result = runner.invoke(app, ["compare", str(base), str(cand)])
+
+    assert result.exit_code == 1
+    assert "FAIL" in result.output
+    assert "Newly failing (1): t2" in result.output
+    allowed = runner.invoke(
+        app, ["compare", str(base), str(cand), "--max-pass-rate-drop", "50"]
+    )
+    assert allowed.exit_code == 0
+
+
+def test_cli_compare_max_score_drop_gates(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True})
+    cand = _saved_report(tmp_path, "c.json", {"t1": False})
+
+    result = runner.invoke(
+        app,
+        ["compare", str(base), str(cand)]
+        + ["--max-pass-rate-drop", "100", "--max-score-drop", "0.5"],
+    )
+
+    assert result.exit_code == 1
+
+
+def test_cli_compare_rejects_invalid_threshold(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True})
+
+    result = runner.invoke(
+        app, ["compare", str(base), str(base), "--max-pass-rate-drop", "-1"]
+    )
+
+    assert result.exit_code == 2
+    assert "max pass rate drop" in result.output
+
+
+def test_cli_compare_names_a_report_that_cannot_be_loaded(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True})
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+
+    missing = runner.invoke(app, ["compare", str(base), str(tmp_path / "nope.json")])
+    invalid = runner.invoke(app, ["compare", str(broken), str(base)])
+
+    assert missing.exit_code == invalid.exit_code == 1
+    assert "Failed to load candidate report" in missing.output
+    assert "nope.json" in missing.output
+    assert "Failed to load baseline report" in invalid.output
+
+
+def test_cli_compare_exports_markdown(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True}, suite="one")
+    cand = _saved_report(tmp_path, "c.json", {"t1": False}, suite="two")
+    out = tmp_path / "out" / "cmp.md"
+
+    result = runner.invoke(
+        app, ["compare", str(base), str(cand), "--export-md", str(out)]
+    )
+
+    assert result.exit_code == 1
+    text = out.read_text(encoding="utf-8")
+    assert "❌ **Regression**" in text
+    assert "suite names differ" in text
+
+
+def test_cli_compare_refuses_to_overwrite_an_input_report(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True})
+    before = base.read_text(encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["compare", str(base), str(base), "--export-md", str(base)]
+    )
+
+    assert result.exit_code == 1
+    assert "--export-md must not be the baseline report" in result.output
+    assert base.read_text(encoding="utf-8") == before
+
+
+def test_cli_compare_reports_an_unwritable_export_path(tmp_path):
+    base = _saved_report(tmp_path, "b.json", {"t1": True})
+
+    result = runner.invoke(
+        app, ["compare", str(base), str(base), "--export-md", str(tmp_path)]
+    )
+
+    assert result.exit_code == 1
+    assert "is a directory" in result.output
