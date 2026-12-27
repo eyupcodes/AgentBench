@@ -18,6 +18,24 @@ def _casefold(text: str) -> str:
     return text.casefold().replace("i\u0307", "i")
 
 
+def _strict_equal(left: object, right: object) -> bool:
+    """``==`` that does not equal a boolean to a number (``True != 1``).
+
+    Lists and dicts are compared element by element; ``1 == 1.0`` still holds.
+    """
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _strict_equal(a, b) for a, b in zip(left, right, strict=True)
+        )
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _strict_equal(value, right[key]) for key, value in left.items()
+        )
+    return left == right
+
+
 def _contains_text(text: str, case_sensitive: bool) -> str:
     """NFKC-normalise ``text`` and, unless case-sensitive, case-fold it."""
     text = unicodedata.normalize("NFKC", text)
@@ -63,7 +81,7 @@ class ExactMatchEvaluator(BaseEvaluator):
                 exp_val = _casefold(exp_val)
                 act_val = _casefold(act_val)
 
-        passed = exp_val == act_val
+        passed = _strict_equal(exp_val, act_val)
         return EvaluationResult(
             evaluator_type="exact_match",
             passed=passed,
@@ -243,7 +261,7 @@ class JSONSchemaEvaluator(BaseEvaluator):
         mismatched_values = []
         if isinstance(expected, dict):
             for k, exp_v in expected.items():
-                if k in actual and actual[k] != exp_v:
+                if k in actual and not _strict_equal(actual[k], exp_v):
                     mismatched_values.append(f"{k}: expected {exp_v}, got {actual[k]}")
 
         passed = len(missing_keys) == 0 and len(mismatched_values) == 0
