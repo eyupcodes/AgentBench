@@ -652,3 +652,46 @@ def test_custom_evaluator_rejects_malformed_function_option(value):
     assert result.score == 0.0
     assert "must be a dotted path" in result.reason
     assert repr(value) in result.reason
+
+
+@pytest.mark.parametrize(
+    ("output", "expected", "passed"),
+    [
+        (True, 1, False),
+        (1, True, False),
+        (False, 0, False),
+        ([1, 0], [True, False], False),
+        ({"a": [True]}, {"a": [1]}, False),
+        (True, True, True),
+        (1, 1.0, True),
+        ([1, {"a": False}], [1.0, {"a": False}], True),
+    ],
+)
+def test_exact_match_does_not_equal_a_boolean_to_a_number(output, expected, passed):
+    evaluator = ExactMatchEvaluator(
+        EvaluatorConfig(type="exact_match", expected=expected)
+    )
+
+    assert evaluator.evaluate(_make_context(output)).passed is passed
+
+
+@pytest.mark.parametrize(
+    ("output", "expected", "passed"),
+    [
+        ('{"ok": true}', {"ok": 1}, False),
+        ('{"n": 1}', {"n": True}, False),
+        ('{"n": 0}', {"n": False}, False),
+        ('{"ok": true}', {"ok": True}, True),
+        ('{"n": 1.0}', {"n": 1}, True),
+    ],
+)
+def test_json_schema_does_not_equal_a_boolean_to_a_number(output, expected, passed):
+    evaluator = JSONSchemaEvaluator(
+        EvaluatorConfig(type="json_schema", expected=expected)
+    )
+
+    result = evaluator.evaluate(_make_context(output))
+
+    assert result.passed is passed
+    if not passed:
+        assert "Value mismatches" in result.reason
