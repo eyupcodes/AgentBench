@@ -230,6 +230,7 @@ asyncio.run(run())
 - `-a, --agent`: Adapter name (`mock`, `scripted`, `generic_llm`) or dotted python class path (`my_module.MyAgent`).
 - `-o, --output`: Save structured execution report to JSON.
 - `--export-md`: Save markdown summary report.
+- `--export-html`: Save a self-contained HTML report (inline CSS, no scripts) with a collapsible trace per task: evaluator verdicts, tool calls with input and output, and events. `agentbench report REPORT.json --export-html out.html` renders an existing JSON report the same way.
 - `-c, --concurrency`: Number of concurrent tasks (default: `1`).
 - `-t, --timeout`: Override task timeout in seconds.
 - `-r, --retries`: Override max retries per task.
