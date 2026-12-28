@@ -721,3 +721,75 @@ def test_cli_compare_reports_an_unwritable_export_path(tmp_path):
 
     assert result.exit_code == 1
     assert "is a directory" in result.output
+
+
+def test_cli_run_and_report_write_html_report(tmp_path):
+    suite_path = _write_suite(tmp_path)
+    out_json = tmp_path / "report.json"
+    run_html = tmp_path / "out" / "run.html"
+    run_result = runner.invoke(
+        app,
+        [
+            "run",
+            "-s",
+            str(suite_path),
+            "-a",
+            "scripted",
+            "-o",
+            str(out_json),
+            "--export-html",
+            str(run_html),
+        ],
+    )
+    assert run_result.exit_code == 0
+    assert "Saved HTML report" in run_result.output
+    assert run_html.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+
+    report_html = tmp_path / "report.html"
+    result = runner.invoke(
+        app, ["report", str(out_json), "--export-html", str(report_html)]
+    )
+    assert result.exit_code == 0
+    assert "Task 1" in report_html.read_text(encoding="utf-8")
+
+
+def test_cli_export_html_must_not_overwrite_inputs_or_other_reports(tmp_path):
+    suite_path = _write_suite(tmp_path)
+    out_json = tmp_path / "report.json"
+    out_md = tmp_path / "report.md"
+    for args, expected in (
+        (["--export-html", str(suite_path)], "--suite"),
+        (["-o", str(out_json), "--export-html", str(out_json)], "--output"),
+        (["--export-md", str(out_md), "--export-html", str(out_md)], "--export-md"),
+    ):
+        result = runner.invoke(app, ["run", "-s", str(suite_path), "-a", "mock", *args])
+        assert result.exit_code == 1
+        assert "must not be the same file as" in result.output
+        assert expected in result.output
+
+    saved = runner.invoke(
+        app, ["run", "-s", str(suite_path), "-a", "scripted", "-o", str(out_json)]
+    )
+    assert saved.exit_code == 0
+    before = out_json.read_text(encoding="utf-8")
+    clash = runner.invoke(
+        app, ["report", str(out_json), "--export-html", str(out_json)]
+    )
+    assert clash.exit_code == 1
+    assert "must not be the report file" in clash.output
+    assert out_json.read_text(encoding="utf-8") == before
+
+
+def test_cli_report_export_html_reports_write_errors(tmp_path):
+    suite_path = _write_suite(tmp_path)
+    out_json = tmp_path / "report.json"
+    runner.invoke(
+        app, ["run", "-s", str(suite_path), "-a", "scripted", "-o", str(out_json)]
+    )
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["report", str(out_json), "--export-html", str(blocker / "r.html")]
+    )
+    assert result.exit_code == 1

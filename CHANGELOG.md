@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `agentbench run --export-html PATH` and `agentbench report REPORT.json --export-html PATH` write a self-contained HTML report (inline CSS, no scripts) with the summary, a task table and a collapsible trace per task (evaluations, tool calls, events); all values are escaped and the path cannot overwrite the suite or another report; also `generate_html_report` in `agentbench.reporting` (#105).
 - `agentbench compare BASELINE CANDIDATE` (and `compare_reports`) compares two JSON reports, lists newly failing, newly passing and unmatched tasks, and exits 1 when the pass rate drops by more than `--max-pass-rate-drop` points (default 0) or, with `--max-score-drop`, the average score does; `--export-md` writes a Markdown summary (#101).
 - `agentbench --version` prints the installed version, like the `version` subcommand (#81).
 - The package ships a PEP 561 `py.typed` marker (included in the wheel), so type checkers use its annotations in downstream projects (#73).

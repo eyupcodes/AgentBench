@@ -254,3 +254,79 @@ def test_markdown_task_id_fence_is_longer_than_any_backtick_run():
 def test_markdown_task_ids_differing_in_spacing_stay_distinct():
     assert _id_cell("a  b") == "`a  b`"
     assert _id_cell("a b") == "`a b`"
+
+
+def _html_report() -> BenchmarkReport:
+    from agentbench.models.event import AgentEvent, EventType
+    from agentbench.models.result import EvaluationResult
+
+    nasty = TaskRunResult(
+        task_id="<b>t1</b>",
+        task_name="A & B",
+        agent_name="MockAgent",
+        status=RunStatus.FAILURE,
+        output="<script>alert(1)</script>",
+        error="boom <i>",
+        tool_calls=[
+            ToolCallEvent(
+                tool_name="search<x>",
+                tool_input={"q": "<img src=x>"},
+                tool_output=object(),
+            )
+        ],
+        events=[AgentEvent(event_type=EventType.THOUGHT, message="thinking <hard>")],
+        evaluations=[
+            EvaluationResult(evaluator_type="contains", passed=False, reason="no <tag>")
+        ],
+    )
+    ok = TaskRunResult(
+        task_id="t2",
+        task_name="Fine",
+        agent_name="MockAgent",
+        status=RunStatus.SUCCESS,
+        passed=True,
+        overall_score=1.0,
+        output={"answer": 42},
+    )
+    return BenchmarkReport.from_results("Suite <1>", "MockAgent", [nasty, ok])
+
+
+def test_html_report_escapes_every_user_supplied_value():
+    from agentbench.reporting import generate_html_report
+
+    page = generate_html_report(_html_report())
+    assert page.startswith("<!DOCTYPE html>")
+    assert "<script" not in page
+    for raw in ("<b>t1", "<img", "<i>", "<hard>", "<tag>", "search<x>", "Suite <1>"):
+        assert raw not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "A &amp; B" in page
+
+
+def test_html_report_shows_status_and_traces():
+    from agentbench.reporting import generate_html_report
+
+    page = generate_html_report(_html_report())
+    assert '<td class="fail">FAIL</td>' in page
+    assert '<td class="pass">PASS</td>' in page
+    assert "Tool calls (1)" in page and "Events (1)" in page
+    assert "&quot;answer&quot;: 42" in page
+
+
+def test_html_report_shortens_very_long_payloads_and_handles_no_tasks():
+    from agentbench.reporting import generate_html_report
+
+    long = TaskRunResult(
+        task_id="t",
+        task_name="n",
+        agent_name="a",
+        status=RunStatus.SUCCESS,
+        passed=True,
+        output="x" * 20000,
+    )
+    page = generate_html_report(BenchmarkReport.from_results("s", "a", [long]))
+    assert "15000 more characters" in page
+    assert len(page) < 12000
+    assert "<tbody>\n\n</tbody>" in generate_html_report(
+        BenchmarkReport.from_results("s", "a", [])
+    )
