@@ -29,6 +29,7 @@ from agentbench.reporting.compare import (
     generate_markdown_comparison,
 )
 from agentbench.reporting.formatter import generate_markdown_report, print_cli_report
+from agentbench.reporting.html_report import generate_html_report
 from agentbench.reporting.json_report import load_report_json, save_report_json
 from agentbench.runner.context import RunnerOptions
 from agentbench.runner.runner import BenchmarkRunner
@@ -100,13 +101,23 @@ def _same_file(first: Path, second: Path) -> bool:
 
 
 def _check_distinct_outputs(
-    suite: Path, output: Path | None, export_md: Path | None
+    suite: Path,
+    output: Path | None,
+    export_md: Path | None,
+    export_html: Path | None = None,
 ) -> None:
-    """Exit before any task runs if a report would overwrite the suite or the other report."""
-    pairs = [("--output", output, "--suite", suite)]
-    pairs.append(("--export-md", export_md, "--suite", suite))
+    """Exit before any task runs if a report would overwrite the suite or another report."""
+    pairs: list[tuple[str, Path | None, str, Path]] = [
+        ("--output", output, "--suite", suite),
+        ("--export-md", export_md, "--suite", suite),
+        ("--export-html", export_html, "--suite", suite),
+    ]
     if output is not None and export_md is not None:
         pairs.append(("--export-md", export_md, "--output", output))
+    if export_html is not None and output is not None:
+        pairs.append(("--export-html", export_html, "--output", output))
+    if export_html is not None and export_md is not None:
+        pairs.append(("--export-html", export_html, "--export-md", export_md))
     for name, path, other_name, other in pairs:
         if path is not None and _same_file(path, other):
             console.print(
@@ -129,6 +140,11 @@ def run(
     ),
     export_md: Path | None = typer.Option(
         None, "--export-md", help="File path to export Markdown summary."
+    ),
+    export_html: Path | None = typer.Option(
+        None,
+        "--export-html",
+        help="File path to export a self-contained HTML report with task traces.",
     ),
     concurrency: int = typer.Option(
         1,
@@ -167,9 +183,10 @@ def run(
     ),
 ) -> None:
     """Run a benchmark suite against an agent adapter."""
-    _check_distinct_outputs(suite, output, export_md)
+    _check_distinct_outputs(suite, output, export_md, export_html)
     _check_output_path(output)
     _check_output_path(export_md)
+    _check_output_path(export_html)
 
     try:
         task_suite = load_suite(suite)
@@ -239,6 +256,11 @@ def run(
             with open(export_md_path, "w", encoding="utf-8") as f:
                 f.write(md_content)
             console.print(f"[bold green]Saved Markdown summary to:[/] {export_md_path}")
+
+        if export_html:
+            export_html.parent.mkdir(parents=True, exist_ok=True)
+            export_html.write_text(generate_html_report(report), encoding="utf-8")
+            console.print(f"[bold green]Saved HTML report to:[/] {export_html}")
     except OSError as e:
         console.print(f"[bold red]Failed to write report:[/] {escape(str(e))}")
         raise typer.Exit(code=1) from e
@@ -335,8 +357,21 @@ def report(
     md: bool = typer.Option(
         False, "--md", help="Output as Markdown instead of terminal table."
     ),
+    export_html: Path | None = typer.Option(
+        None,
+        "--export-html",
+        help="Also write a self-contained HTML report with task traces to this file.",
+    ),
 ) -> None:
     """Display an existing JSON benchmark report."""
+    if export_html is not None:
+        if _same_file(export_html, report_file):
+            console.print(
+                "[bold red]--export-html must not be the report file:[/] "
+                f"{escape(str(export_html))}"
+            )
+            raise typer.Exit(code=1)
+        _check_output_path(export_html)
     try:
         rep = load_report_json(report_file)
     except Exception as e:
@@ -347,6 +382,15 @@ def report(
         console.print(generate_markdown_report(rep), markup=False, highlight=False)
     else:
         print_cli_report(rep, console=console)
+
+    if export_html is not None:
+        try:
+            export_html.parent.mkdir(parents=True, exist_ok=True)
+            export_html.write_text(generate_html_report(rep), encoding="utf-8")
+        except OSError as e:
+            console.print(f"[bold red]Failed to write report:[/] {escape(str(e))}")
+            raise typer.Exit(code=1) from e
+        console.print(f"[bold green]Saved HTML report to:[/] {export_html}")
 
 
 @app.command()
