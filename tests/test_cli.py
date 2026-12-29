@@ -793,3 +793,46 @@ def test_cli_report_export_html_reports_write_errors(tmp_path):
         app, ["report", str(out_json), "--export-html", str(blocker / "r.html")]
     )
     assert result.exit_code == 1
+
+
+@pytest.mark.parametrize(
+    ("evaluator", "message"),
+    [
+        ("{type: no_such_eval}", "Unknown evaluator type: 'no_such_eval'"),
+        ("{type: regex, expected: '(['}", "invalid regular expression"),
+        (
+            "{type: regex, options: {pattern: '(['}}",
+            "invalid regular expression",
+        ),
+    ],
+)
+def test_cli_validate_rejects_evaluators_that_run_cannot_build(
+    tmp_path, evaluator, message
+):
+    suite = tmp_path / "suite.yaml"
+    suite.write_text(
+        "name: s\nversion: '1'\ntasks:\n"
+        f"  - {{id: t1, name: T, prompt: p, evaluators: [{evaluator}]}}\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["validate", str(suite)])
+
+    assert result.exit_code == 1
+    assert "Suite is valid!" not in result.output
+    assert "task t1" in result.output
+    assert message in " ".join(result.output.split())
+
+
+def test_cli_validate_accepts_valid_regex_evaluator(tmp_path):
+    suite = tmp_path / "suite.yaml"
+    suite.write_text(
+        "name: s\nversion: '1'\ntasks:\n"
+        "  - {id: t1, name: T, prompt: p, evaluators: [{type: regex, expected: 'a+'}]}\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["validate", str(suite)])
+
+    assert result.exit_code == 0
+    assert "Suite is valid!" in result.output
