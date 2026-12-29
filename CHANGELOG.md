@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `agentbench compare` and `compare_reports` fail when a task that passed in the baseline is missing from the candidate, and warn naming it; before, a candidate that crashed early or dropped tasks could pass (even with a higher pass rate). `--allow-missing-tasks` / `allow_missing_tasks=True` restores the old behaviour for intentional suite changes (#109).
 - `agentbench validate` now builds every task's evaluators and compiles regex patterns, so an unknown evaluator type or an invalid regular expression is reported as `task <id>: ...` with exit 1 instead of `Suite is valid!` followed by failing tasks at run time (#107).
 - `exact_match` and `json_schema` no longer treat a JSON boolean as a number (`true` against an expected `1`, or `1` against `true`, also inside lists and objects, now fails); `1` and `1.0` still match, as before (#103).
 - The Markdown report writes a task id containing backticks with a fence longer than any backtick run in it (padded when it starts or ends with one) and only turns line breaks into spaces, so ids such as ``a``**b** render literally and ids that differ only in spacing stay distinct (#99).

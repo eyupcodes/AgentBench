@@ -249,7 +249,7 @@ agentbench run -s suite.yaml -a my_module.MyAgent -o candidate.json
 agentbench compare baseline.json candidate.json
 ```
 
-`agentbench compare` prints the pass rate and average score of both reports, then lists the tasks that newly fail, newly pass or exist in only one report, and exits `1` when the candidate regressed. By default the pass rate must not drop at all; `--max-pass-rate-drop POINTS` allows a drop (for non-deterministic agents), `--max-score-drop DROP` also gates the average score (0-1), and `--export-md PATH` writes a Markdown summary for pull request comments. A task that breaks while another is fixed is listed as newly failing even when the pass rate does not move. In Python: `compare_reports(baseline, candidate, max_pass_rate_drop=0.0)` from `agentbench.reporting`.
+`agentbench compare` prints the pass rate and average score of both reports, then lists the tasks that newly fail, newly pass or exist in only one report, and exits `1` when the candidate regressed. By default the pass rate must not drop at all; `--max-pass-rate-drop POINTS` allows a drop (for non-deterministic agents), `--max-score-drop DROP` also gates the average score (0-1), and `--export-md PATH` writes a Markdown summary for pull request comments. A task that breaks while another is fixed is listed as newly failing even when the pass rate does not move. A task that passed in the baseline and is missing from the candidate (a crashed or truncated run, a deleted task) also fails the comparison; pass `--allow-missing-tasks` when you removed tasks on purpose. In Python: `compare_reports(baseline, candidate, max_pass_rate_drop=0.0)` from `agentbench.reporting`.
 
 ---
 
