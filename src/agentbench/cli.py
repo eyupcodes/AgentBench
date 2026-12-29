@@ -438,6 +438,12 @@ def compare(
         "--max-score-drop",
         help="Also fail if the average score (0..1) drops by more than this.",
     ),
+    allow_missing_tasks: bool = typer.Option(
+        False,
+        "--allow-missing-tasks",
+        help="Do not fail when a task that passed in the baseline is missing "
+        "from the candidate.",
+    ),
     export_md: Path | None = typer.Option(
         None, "--export-md", help="File path to export a Markdown summary."
     ),
@@ -467,6 +473,7 @@ def compare(
             reports[1],
             max_pass_rate_drop=max_pass_rate_drop,
             max_score_drop=max_score_drop,
+            allow_missing_tasks=allow_missing_tasks,
         )
     except ValueError as e:
         console.print(f"[bold red]Invalid option:[/] {escape(str(e))}")

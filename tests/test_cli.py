@@ -836,3 +836,36 @@ def test_cli_validate_accepts_valid_regex_evaluator(tmp_path):
 
     assert result.exit_code == 0
     assert "Suite is valid!" in result.output
+
+
+def test_cli_compare_fails_on_missing_task_unless_allowed(tmp_path):
+    from agentbench.models.report import BenchmarkReport
+    from agentbench.models.result import RunStatus, TaskRunResult
+    from agentbench.reporting.json_report import save_report_json
+
+    def make(ids):
+        results = [
+            TaskRunResult(
+                task_id=t,
+                task_name=t,
+                agent_name="a",
+                status=RunStatus.SUCCESS,
+                passed=True,
+                overall_score=1.0,
+            )
+            for t in ids
+        ]
+        return BenchmarkReport.from_results("s", "a", results)
+
+    base, cand = tmp_path / "base.json", tmp_path / "cand.json"
+    save_report_json(make(["t1", "t2"]), base)
+    save_report_json(make(["t1"]), cand)
+
+    failed = runner.invoke(app, ["compare", str(base), str(cand)])
+    allowed = runner.invoke(
+        app, ["compare", str(base), str(cand), "--allow-missing-tasks"]
+    )
+
+    assert failed.exit_code == 1
+    assert "t2" in failed.output
+    assert allowed.exit_code == 0

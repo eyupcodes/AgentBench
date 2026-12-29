@@ -146,3 +146,36 @@ def test_markdown_comparison_summarises_and_escapes_ids() -> None:
     ok = generate_markdown_comparison(compare_reports(base, base))
     assert "✅ **No regression**" in ok
     assert "Newly failing" not in ok
+
+
+def test_a_baseline_passing_task_missing_from_the_candidate_regresses() -> None:
+    baseline = report({"t1": True, "t2": True, "t3": False, "t4": False})
+    candidate = report({"t1": True})
+
+    comparison = compare_reports(baseline, candidate)
+
+    assert comparison.candidate_pass_rate > comparison.baseline_pass_rate
+    assert comparison.regressed
+    assert comparison.only_in_baseline == ["t2", "t3", "t4"]
+    assert any("t2" in w and "missing" in w for w in comparison.warnings)
+    assert format_comparison(comparison).startswith("FAIL")
+
+
+def test_missing_tasks_are_allowed_on_request() -> None:
+    baseline = report({"t1": True, "t2": True})
+    candidate = report({"t1": True})
+
+    comparison = compare_reports(baseline, candidate, allow_missing_tasks=True)
+
+    assert not comparison.regressed
+    assert any("t2" in w for w in comparison.warnings)
+
+
+def test_a_missing_task_that_failed_in_the_baseline_does_not_regress() -> None:
+    baseline = report({"t1": True, "t2": False})
+    candidate = report({"t1": True})
+
+    comparison = compare_reports(baseline, candidate)
+
+    assert not comparison.regressed
+    assert comparison.warnings == []

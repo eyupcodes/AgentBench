@@ -46,6 +46,7 @@ def compare_reports(
     *,
     max_pass_rate_drop: float = 0.0,
     max_score_drop: float | None = None,
+    allow_missing_tasks: bool = False,
 ) -> ReportComparison:
     """Compare two reports; ``regressed`` is set when a gated metric dropped.
 
@@ -53,6 +54,9 @@ def compare_reports(
     The average score (0..1) is only gated when ``max_score_drop`` is given.
     A task that passed in the baseline and does not in the candidate is listed
     as newly failing even when other tasks improved and the totals did not move.
+    A task that passed in the baseline and is absent from the candidate (a crashed
+    or truncated run, a deleted task) counts as a regression unless
+    ``allow_missing_tasks`` is true, because dropping tasks can hide failures.
     """
     if not (math.isfinite(max_pass_rate_drop) and max_pass_rate_drop >= 0):
         raise ValueError("max pass rate drop must be a finite number >= 0")
@@ -77,6 +81,13 @@ def compare_reports(
             f"({baseline.suite_version!r} vs {candidate.suite_version!r})"
         )
 
+    missing_passing = [t for t in base if t not in cand and _passed(base[t])]
+    if missing_passing:
+        warnings.append(
+            f"{len(missing_passing)} task(s) that passed in the baseline are "
+            f"missing from the candidate: {', '.join(missing_passing)}"
+        )
+
     base_rate, cand_rate = baseline.metrics.pass_rate, candidate.metrics.pass_rate
     base_score = baseline.metrics.average_score
     cand_score = candidate.metrics.average_score
@@ -99,7 +110,9 @@ def compare_reports(
         only_in_baseline=[t for t in base if t not in cand],
         only_in_candidate=[t for t in cand if t not in base],
         warnings=warnings,
-        regressed=rate_regressed or score_regressed,
+        regressed=rate_regressed
+        or score_regressed
+        or (bool(missing_passing) and not allow_missing_tasks),
     )
 
 
