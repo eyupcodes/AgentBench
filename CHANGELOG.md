@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `agentbench validate` now builds every task's evaluators and compiles regex patterns, so an unknown evaluator type or an invalid regular expression is reported as `task <id>: ...` with exit 1 instead of `Suite is valid!` followed by failing tasks at run time (#107).
 - `exact_match` and `json_schema` no longer treat a JSON boolean as a number (`true` against an expected `1`, or `1` against `true`, also inside lists and objects, now fails); `1` and `1.0` still match, as before (#103).
 - The Markdown report writes a task id containing backticks with a fence longer than any backtick run in it (padded when it starts or ends with one) and only turns line breaks into spaces, so ids such as ``a``**b** render literally and ids that differ only in spacing stay distinct (#99).
 - The Markdown report (`agentbench run --export-md`, `agentbench report --md`) escapes `|` and turns line breaks into spaces in task ids, names and failure reasons, so a task named `A | B`, a regex reason or a multi-line agent error no longer adds columns or splits the table row (#97).
