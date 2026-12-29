@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from pathlib import Path
 from typing import NoReturn
 
@@ -13,7 +14,7 @@ from rich.table import Table
 
 from agentbench import __version__
 from agentbench.adapters.registry import get_adapter, list_adapters
-from agentbench.evaluators.registry import list_evaluators
+from agentbench.evaluators.registry import build_evaluators_for_task, list_evaluators
 from agentbench.loader import describe_validation_error, load_suite, save_suite
 from agentbench.models.event import AgentEvent
 from agentbench.models.task import (
@@ -279,6 +280,28 @@ def run(
         raise typer.Exit(code=1)
 
 
+def _evaluator_problems(tasks: list[Task]) -> list[str]:
+    """Problems that would make ``run`` fail to build a task's evaluators."""
+    problems = []
+    for task in tasks:
+        try:
+            build_evaluators_for_task(task)
+        except Exception as exc:
+            problems.append(f"task {task.id}: cannot build evaluators: {exc}")
+            continue
+        for cfg in task.evaluators:
+            if cfg.type.lower() != "regex":
+                continue
+            pattern = cfg.options.get("pattern") or cfg.expected
+            if pattern in (None, ""):
+                continue
+            try:
+                re.compile(str(pattern))
+            except re.error as exc:
+                problems.append(f"task {task.id}: invalid regular expression: {exc}")
+    return problems
+
+
 @app.command()
 def validate(
     suite: Path = typer.Argument(
@@ -288,6 +311,12 @@ def validate(
     """Validate suite syntax, task schema, and evaluators without executing."""
     try:
         task_suite = load_suite(suite)
+        problems = _evaluator_problems(task_suite.tasks)
+        if problems:
+            console.print("[bold red]Validation error:[/]")
+            for problem in problems:
+                console.print(f"  - {escape(problem)}")
+            raise typer.Exit(code=1)
         console.print("[bold green]Suite is valid![/]")
         console.print(f"  Name: [bold]{escape(task_suite.name)}[/]")
         console.print(f"  Version: {escape(str(task_suite.version))}")
@@ -306,6 +335,8 @@ def validate(
             f"{escape(describe_validation_error(suite, e))}"
         )
         raise typer.Exit(code=1) from e
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[bold red]Validation error:[/] {escape(str(e))}")
         raise typer.Exit(code=1) from e
