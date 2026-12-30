@@ -10,12 +10,14 @@ from agentbench.models.result import EvaluationResult
 
 
 def _casefold(text: str) -> str:
-    """Case-fold ``text``, treating the Turkish dotted capital İ as ``i``.
+    """Case-fold ``text``, treating the Turkish ``İ`` and dotless ``ı`` as ``i``.
 
     ``casefold()`` turns ``İ`` into ``i`` plus U+0307 (combining dot above), which
-    would make ``İstanbul`` differ from ``istanbul``.
+    would make ``İstanbul`` differ from ``istanbul``. The dotless ``ı`` (what
+    Turkish lowercasing makes of ``I``) is folded too, so ``ısparta`` matches
+    ``ISPARTA``; words that differ only in ``ı`` versus ``i`` are not told apart.
     """
-    return text.casefold().replace("i\u0307", "i")
+    return text.casefold().replace("i\u0307", "i").replace("\u0131", "i")
 
 
 def _strict_equal(left: object, right: object) -> bool:
