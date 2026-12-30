@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarified in the README how `max_retries` and `default_max_retries` count task attempts (#62).
+
 ### Fixed
 
 - `agentbench compare` and `compare_reports` fail when a task that passed in the baseline is missing from the candidate, and warn naming it; before, a candidate that crashed early or dropped tasks could pass (even with a higher pass rate). `--allow-missing-tasks` / `allow_missing_tasks=True` restores the old behaviour for intentional suite changes (#109).
