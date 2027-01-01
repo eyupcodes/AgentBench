@@ -225,6 +225,8 @@ asyncio.run(run())
 | `agentbench init` | Generate a starter suite file (`sample_suite.yaml`) |
 | `agentbench version` (or `agentbench --version`) | Print current AgentBench version |
 
+`python -m agentbench` runs the same CLI when the `agentbench` script is not on your `PATH`.
+
 ### CLI Options for `agentbench run`
 - `-s, --suite`: Path to suite file (`.yaml`, `.yml`, or `.json`).
 - `-a, --agent`: Adapter name (`mock`, `scripted`, `generic_llm`) or dotted python class path (`my_module.MyAgent`).

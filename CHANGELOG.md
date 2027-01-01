@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `python -m agentbench` runs the CLI, like the `agentbench` script, for environments where the script is not on `PATH` (#113).
+
 ### Fixed
 
 - Case-insensitive evaluators (`exact_match` and `contains` with `case_sensitive: false`) fold the Turkish dotless `ı` to `i`, so `ısparta` matches `ISPARTA`; words that differ only in `ı` versus `i` are no longer told apart there, while the default case-sensitive comparison still distinguishes them (#111).
