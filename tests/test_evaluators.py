@@ -728,6 +728,20 @@ def _tool_argument_passes(expected_args, tool_input):
 @pytest.mark.parametrize(
     ("expected_args", "tool_input"),
     [
+        ({"flag": True}, {"flag": 1}),
+        ({"n": 1}, {"n": True}),
+        ({"n": 0}, {"n": False}),
+        ({"items": [True]}, {"items": [1]}),
+        ({"opts": {"x": True}}, {"opts": {"x": 1}}),
+    ],
+)
+def test_tool_argument_does_not_equate_booleans_and_numbers(expected_args, tool_input):
+    assert _tool_argument_passes(expected_args, tool_input).passed is False
+
+
+@pytest.mark.parametrize(
+    ("expected_args", "tool_input"),
+    [
         ({"flag": True}, {"flag": True}),
         ({"n": 1}, {"n": 1.0}),
         ({"opts": {"x": [1, False]}}, {"opts": {"x": [1.0, False]}, "extra": 1}),
