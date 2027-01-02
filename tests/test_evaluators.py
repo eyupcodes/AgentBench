@@ -712,3 +712,40 @@ def test_json_schema_does_not_equal_a_boolean_to_a_number(output, expected, pass
     assert result.passed is passed
     if not passed:
         assert "Value mismatches" in result.reason
+
+
+def _tool_argument_passes(expected_args, tool_input):
+    config = EvaluatorConfig(
+        type="tool_argument",
+        options={"tool_name": "search", "expected_args": expected_args},
+    )
+    calls = [ToolCallEvent(tool_name="search", tool_input=tool_input)]
+    return ToolArgumentEvaluator(config).evaluate(
+        _make_context("done", tool_calls=calls)
+    )
+
+
+@pytest.mark.parametrize(
+    ("expected_args", "tool_input"),
+    [
+        ({"flag": True}, {"flag": 1}),
+        ({"n": 1}, {"n": True}),
+        ({"n": 0}, {"n": False}),
+        ({"items": [True]}, {"items": [1]}),
+        ({"opts": {"x": True}}, {"opts": {"x": 1}}),
+    ],
+)
+def test_tool_argument_does_not_equate_booleans_and_numbers(expected_args, tool_input):
+    assert _tool_argument_passes(expected_args, tool_input).passed is False
+
+
+@pytest.mark.parametrize(
+    ("expected_args", "tool_input"),
+    [
+        ({"flag": True}, {"flag": True}),
+        ({"n": 1}, {"n": 1.0}),
+        ({"opts": {"x": [1, False]}}, {"opts": {"x": [1.0, False]}, "extra": 1}),
+    ],
+)
+def test_tool_argument_still_matches_equal_values(expected_args, tool_input):
+    assert _tool_argument_passes(expected_args, tool_input).passed is True

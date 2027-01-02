@@ -1,6 +1,7 @@
 """Evaluators for checking agent tool usage, call frequency, sequence, and arguments."""
 
 from agentbench.evaluators.base import BaseEvaluator, EvaluationContext
+from agentbench.evaluators.deterministic import _strict_equal
 from agentbench.models.result import EvaluationResult
 
 
@@ -147,7 +148,7 @@ class ToolArgumentEvaluator(BaseEvaluator):
         for tc in matching_calls:
             all_match = True
             for k, v in expected_args.items():
-                if k not in tc.tool_input or tc.tool_input[k] != v:
+                if k not in tc.tool_input or not _strict_equal(tc.tool_input[k], v):
                     all_match = False
                     break
             if all_match:
